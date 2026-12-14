@@ -47,7 +47,7 @@ func _build_sidebar() -> void:
 	sidebar.castle_pressed.connect(_go_capital)
 	sidebar.realm_pressed.connect(_show_realm)
 	sidebar.menu_pressed.connect(_show_menu)
-	sidebar.end_turn_pressed.connect(_end_turn)
+	sidebar.end_turn_pressed.connect(_request_end_turn)
 
 
 func _build_card() -> void:
@@ -288,13 +288,16 @@ func _show_hire() -> void:
 	info.text = "Treasury %d gold · Iron here %d · Men willing to serve %d" % [lord["gold"], p["iron"], Game.max_recruits(p)]
 	for u in Data.faction(fid)["units"]:
 		var row := HBoxContainer.new()
-		row.add_child(UnitPortrait.new(fid, u["id"], 52))
+		var narrow := get_viewport_rect().size.x < 800.0
+		if not narrow:
+			row.add_child(UnitPortrait.new(fid, u["id"], 52))
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
-		col.custom_minimum_size = Vector2(250, 0)
+		col.custom_minimum_size = Vector2(180 if narrow else 250, 0)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_child(UIKit.label("%s  (have %d)" % [u["name"], p["army"].get(u["id"], 0)], 18))
 		var iron_txt := "" if u["iron"] == 0 else " + %d iron" % u["iron"]
-		col.add_child(UIKit.label("%s · %dg%s · Atk %s Def %s%s" % [Data.ROLE_NAMES[u["role"]], u["gold"], iron_txt, u["atk"], u["def"], "" if u["rng"] == 0 else " Rng %s" % u["rng"]], 13, UIKit.WOOD))
+		col.add_child(_wrap(UIKit.label("%s · %dg%s · Atk %s Def %s%s" % [Data.ROLE_NAMES[u["role"]], u["gold"], iron_txt, u["atk"], u["def"], "" if u["rng"] == 0 else " Rng %s" % u["rng"]], 13, UIKit.WOOD)))
 		row.add_child(col)
 		var afford := mini(Game.max_recruits(p), int(lord["gold"] / u["gold"]))
 		if u["iron"] > 0:
@@ -317,6 +320,11 @@ func _show_hire() -> void:
 				Game.hire(p, uid, counters[uid].value)
 		_close(m[0]))
 	btns.add_child(hire_btn)
+
+
+func _wrap(l: Label) -> Label:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
 
 
 func _show_build() -> void:
@@ -427,13 +435,57 @@ func _show_menu() -> void:
 			_close(m[0])
 			selected = -1
 			_begin_human_turn(true)))
-	v.add_child(UIKit.button("Sound", func(): SoundSettings.open(modal_layer)))
+	v.add_child(UIKit.button("Settings", func(): SettingsMenu.open(modal_layer)))
 	v.add_child(UIKit.button("Quit to Title", func(): main.show_title()))
 	v.add_child(UIKit.button("Back to Game", func(): _close(m[0])))
 	v.add_child(status)
 
 
+# ------------------------------------------------------------ keyboard
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	var busy := modal_layer.get_child_count() > 0
+	if event.is_action_pressed("open_menu"):
+		if busy:
+			return  # dialogs close with their own buttons
+		if move_mode:
+			_cancel_move()
+		elif selected >= 0:
+			_deselect()
+		else:
+			_show_menu()
+	elif busy:
+		return
+	elif event.is_action_pressed("end_turn"):
+		_request_end_turn()
+	elif event.is_action_pressed("go_capital"):
+		_go_capital()
+	elif event.is_action_pressed("realm"):
+		_show_realm()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
 # ------------------------------------------------------------ turns
+
+## End turn, asking first if the player turned that on in Settings.
+func _request_end_turn() -> void:
+	if not Settings.confirm_end_turn:
+		_end_turn()
+		return
+	var m := _modal("End your turn?", 420)
+	var v: VBoxContainer = m[1]
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(UIKit.button("Keep playing", func(): _close(m[0]), 170))
+	row.add_child(UIKit.button("End turn", func():
+		_close(m[0])
+		_end_turn(), 170))
+	v.add_child(row)
+
 
 func _end_turn() -> void:
 	_cancel_move()

@@ -72,13 +72,13 @@ func _make_slot(s: Dictionary) -> Control:
 	var name_edit := LineEdit.new()
 	name_edit.text = s["name"]
 	name_edit.max_length = 14
-	name_edit.custom_minimum_size = Vector2(0, 44)
+	name_edit.custom_minimum_size = Vector2(0, 48)
 	name_edit.text_changed.connect(func(t): s["name"] = t)
 	names.add_child(name_edit)
 	var house_edit := LineEdit.new()
 	house_edit.text = s["house"]
 	house_edit.max_length = 14
-	house_edit.custom_minimum_size = Vector2(0, 44)
+	house_edit.custom_minimum_size = Vector2(0, 48)
 	house_edit.text_changed.connect(func(t): s["house"] = t)
 	names.add_child(house_edit)
 	var fbtn := UIKit.button("", func(): _cycle_faction(s), 0, 48)

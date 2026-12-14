@@ -15,7 +15,20 @@ func _ready() -> void:
 	ui_root.theme = UIKit.make_theme()
 	layer.add_child(ui_root)
 	ui_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	get_viewport().size_changed.connect(apply_safe_area)
+	Settings.changed.connect(apply_safe_area)
+	apply_safe_area()
 	show_title()
+
+
+## Keeps every menu and HUD button clear of notches, rounded corners and the
+## home indicator. The map itself still fills the whole screen.
+func apply_safe_area() -> void:
+	var m := Settings.safe_insets(get_viewport())
+	ui_root.offset_left = m.x
+	ui_root.offset_top = m.y
+	ui_root.offset_right = -m.z
+	ui_root.offset_bottom = -m.w
 
 
 func _clear() -> void:

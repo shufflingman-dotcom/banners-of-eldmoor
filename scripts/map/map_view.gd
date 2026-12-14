@@ -68,6 +68,18 @@ func _process(delta: float) -> void:
 	var mat := sprite.material as ShaderMaterial
 	mat.set_shader_parameter("time_s", _time)
 	mat.set_shader_parameter("zoom", camera.zoom.x)
+	detail.visible = Settings.map_details
+	if input_enabled:
+		_keyboard_pan(delta)
+
+
+## Arrow keys / WASD scroll the map (speed from Settings).
+func _keyboard_pan(delta: float) -> void:
+	var dir := Input.get_vector("pan_left", "pan_right", "pan_up", "pan_down")
+	if dir == Vector2.ZERO:
+		return
+	camera.position += dir * 900.0 * Settings.pan_speed * delta / camera.zoom.x
+	_clamp_camera()
 
 
 func refresh() -> void:
@@ -188,12 +200,20 @@ func _unhandled_input(event: InputEvent) -> void:
 				_clamp_camera()
 		get_viewport().set_input_as_handled()
 		return
+	# --- keyboard
+	if event.is_action_pressed("zoom_in"):
+		zoom_step(1.4)
+		return
+	if event.is_action_pressed("zoom_out"):
+		zoom_step(1.0 / 1.4)
+		return
 	# --- mouse (desktop)
 	if event is InputEventMouseButton:
+		var wheel := 1.12 if not Settings.invert_zoom else 1.0 / 1.12
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
-			_zoom_at(1.12, event.position)
+			_zoom_at(wheel, event.position)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
-			_zoom_at(1.0 / 1.12, event.position)
+			_zoom_at(1.0 / wheel, event.position)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				_press_pos = event.position
