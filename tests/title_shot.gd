@@ -30,7 +30,7 @@ func _run() -> void:
 	await create_timer(0.4).timeout
 	await _snap("title_2_hover")
 	b.mouse_exited.emit()
-	for shape in [["phone_landscape", Vector2i(1558, 720), "split"], ["ipad", Vector2i(1280, 960), ""], ["phone_portrait", Vector2i(1280, 2770), ""]]:
+	for shape in [["phone_landscape", Vector2i(1558, 720), "wide"], ["ipad", Vector2i(1280, 960), ""], ["phone_portrait", Vector2i(1280, 2770), ""]]:
 		root.size = shape[1]
 		root.content_scale_size = shape[1]
 		ts.force_layout = shape[2]
@@ -44,10 +44,10 @@ func _run() -> void:
 	for d in ts._buttons:
 		names.append(d["button"].text)
 	print("buttons: ", names)
-	ts._buttons[2]["button"].pressed.emit()
+	ts._buttons[3]["button"].pressed.emit()
 	await create_timer(0.3).timeout
-	await _snap("title_4_sound")
-	ts._buttons[0]["button"].pressed.emit()
+	await _snap("title_4_settings")
+	ts._buttons[1]["button"].pressed.emit()
 	await create_timer(0.3).timeout
 	print("after New Game: ", main.ui_root.get_child(main.ui_root.get_child_count() - 1).get_script().resource_path)
 	quit()

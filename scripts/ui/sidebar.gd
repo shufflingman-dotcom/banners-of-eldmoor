@@ -5,6 +5,7 @@ extends Control
 
 signal castle_pressed
 signal realm_pressed
+signal heroes_pressed
 signal menu_pressed
 signal end_turn_pressed
 
@@ -18,6 +19,7 @@ var watermark: TextureRect
 var title: Label
 var subtitle: Label
 var lord_line: Label
+var goal_lbl: Label  # campaign objective, empty outside the campaign
 var stat_values := {}
 var stat_labels := {}
 var buttons: Array[Button] = []
@@ -73,6 +75,10 @@ func _ready() -> void:
 		grid.add_child(val)
 		stat_labels[key] = l
 		stat_values[key] = val
+	goal_lbl = _label("", 12, true)
+	goal_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	goal_lbl.add_theme_color_override("font_color", Color("#7a1c14"))
+	v.add_child(goal_lbl)
 	var mid := Control.new()
 	mid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	mid.clip_contents = true
@@ -89,10 +95,10 @@ func _ready() -> void:
 	watermark.modulate = Color(0.45, 0.32, 0.2, 0.14)
 	mid.add_child(watermark)
 	v.add_child(_divider())
-	for entry in [["My Castle", castle_pressed], ["Realm", realm_pressed], ["Menu", menu_pressed], ["End Turn", end_turn_pressed]]:
+	for entry in [["My Castle", castle_pressed], ["Heroes", heroes_pressed], ["Realm", realm_pressed], ["Menu", menu_pressed], ["End Turn", end_turn_pressed]]:
 		var b := Button.new()
 		b.text = entry[0]
-		b.custom_minimum_size = Vector2(0, 50)
+		b.custom_minimum_size = Vector2(0, 46)
 		b.add_theme_font_override("font", RaceArt.serif(true))
 		b.add_theme_font_size_override("font_size", 18)
 		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -102,7 +108,7 @@ func _ready() -> void:
 		b.pressed.connect(func(): sig.emit())
 		v.add_child(b)
 		buttons.append(b)
-	end_btn = buttons[3]
+	end_btn = buttons[buttons.size() - 1]
 
 
 func _label(text: String, size: int, bold: bool, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
@@ -129,8 +135,26 @@ func _divider() -> Control:
 	return d
 
 
+## On short screens (phones at a touch-friendly UI size) drop the decorative
+## parts so the stats and all four buttons still fit.
+var _fit_h := -1.0
+
+func _fit_height() -> void:
+	var h := get_parent_area_size().y
+	if is_equal_approx(h, _fit_h):
+		return
+	_fit_h = h
+	var compact := h < 640.0
+	crest.visible = not compact
+	subtitle.visible = not compact
+	lord_line.visible = h >= 520.0
+	watermark.get_parent().visible = not compact
+	title.visible = h >= 430.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	_fit_height()
 	# The crest sways gently, like a hanging shield.
 	if crest.size.x > 0:
 		crest.pivot_offset = Vector2(crest.size.x * 0.5, 0)
@@ -149,7 +173,7 @@ func show_lord(l: Dictionary) -> void:
 		watermark.texture = RaceArt.crest(f)
 		for i in buttons.size():
 			var b := buttons[i]
-			var et := i == 3
+			var et := i == buttons.size() - 1
 			b.add_theme_stylebox_override("normal", RaceArt.button_style(f, "normal", et))
 			b.add_theme_stylebox_override("hover", RaceArt.button_style(f, "hover", et))
 			b.add_theme_stylebox_override("pressed", RaceArt.button_style(f, "pressed", et))
@@ -166,3 +190,5 @@ func show_lord(l: Dictionary) -> void:
 	stat_values["Season"].text = "%s, Yr %d" % [Data.SEASONS[Game.season], Game.year]
 	stat_values["Provinces"].text = "%02d" % Game.province_count(l["id"])
 	stat_values["Warband"].text = UIKit.num(Game.lord_men(l["id"]))
+	goal_lbl.text = Campaign.objective_text()
+	goal_lbl.visible = goal_lbl.text != ""

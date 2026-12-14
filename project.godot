@@ -9,14 +9,19 @@ config/version="0.1.0"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "Mobile")
 config/icon="res://icon.png"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="BannersOfEldmoor"
 boot_splash/bg_color=Color(0.17, 0.12, 0.08, 1)
 boot_splash/image="res://icon.png"
 boot_splash/fullsize=false
 
 [autoload]
 
+Settings="*res://scripts/settings.gd"
 Game="*res://scripts/game.gd"
 Sound="*res://scripts/audio/sound.gd"
+Platform="*res://scripts/platform/platform.gd"
+Achievements="*res://scripts/platform/achievements.gd"
 
 [display]
 
@@ -26,6 +31,11 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=4
 window/size/resizable=true
+
+[eldmoor]
+
+steam/enabled=true
+steam/app_id=0
 
 [input_devices]
 

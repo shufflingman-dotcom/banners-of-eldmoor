@@ -3,6 +3,8 @@ extends Node
 
 signal state_changed
 signal message(text: String)
+signal battle_concluded(b: Battle)
+signal castle_built(p: Dictionary)
 
 const SAVE_PATH := "user://savegame.json"
 const WIN_SHARE := 0.66
@@ -18,6 +20,9 @@ var difficulty := 1
 var in_game := false
 var winner := -1
 var chronicle: Array[String] = []  # events since the last human turn
+var heroes: Array = []  # see heroes.gd
+var pending_events: Array = []  # random events waiting for a human lord (see events.gd)
+var campaign: Dictionary = {}  # set while a story chapter is played (see campaign.gd)
 
 
 func _ready() -> void:
@@ -43,12 +48,18 @@ func load_map_data() -> void:
 
 # ---------------------------------------------------------------- setup
 
-## config: Array of {name, house, faction, ai(bool)}; only active slots.
-func new_game(config: Array, diff: int) -> void:
+## config: Array of {name, house, faction, ai(bool), color, gold(optional)}; only active slots.
+## opts: seed (fixed map setup), no_start_heroes.
+func new_game(config: Array, diff: int, opts := {}) -> void:
+	if int(opts.get("seed", 0)) != 0:
+		seed(int(opts["seed"]))
 	load_map_data()
 	difficulty = diff
 	lords.clear()
 	chronicle.clear()
+	heroes.clear()
+	pending_events.clear()
+	campaign = {}
 	season = 0
 	year = 1
 	winner = -1
@@ -56,7 +67,7 @@ func new_game(config: Array, diff: int) -> void:
 		var c: Dictionary = config[i]
 		lords.append({
 			"id": i, "name": c["name"], "house": c["house"], "faction": c["faction"],
-			"ai": c["ai"], "color": c["color"], "alive": true, "gold": 200 * Data.SCALE, "capital": -1,
+			"ai": c["ai"], "color": c["color"], "alive": true, "gold": int(c.get("gold", 200)) * Data.SCALE, "capital": -1, "income": float(c.get("income", 1.0)),
 		})
 		if c.get("legacy_ai", false):
 			lords[i]["legacy_ai"] = true  # balance testing only
@@ -69,6 +80,12 @@ func new_game(config: Array, diff: int) -> void:
 		p["iron"] = randi_range(0, 8) * sc
 		p["army"] = {"militia": _militia_for(p)}
 	_place_capitals()
+	if not opts.get("no_start_heroes", false):
+		for l in lords:
+			var avail := Heroes.available_for(l["id"])
+			if not avail.is_empty():
+				Heroes.spawn(avail[0]["key"], l["id"], l["capital"])
+	randomize()
 	current = 0
 	in_game = true
 	_run_from_current()
@@ -201,6 +218,7 @@ func _start_turn_economy(lord_id: int) -> void:
 	_feed_realm(lord_id)
 	if lord["ai"]:
 		income = int(income * Data.AI_GOLD_BONUS[difficulty])
+	income = int(income * float(lord.get("income", 1.0)))  # campaign handicaps
 	lord["gold"] += income
 
 
@@ -295,14 +313,17 @@ func build(p: Dictionary) -> bool:
 	for r in ["wood", "stone", "iron"]:
 		p[r] -= c[r]
 	p["castle"] += 1
+	castle_built.emit(p)
 	state_changed.emit()
 	return true
 
 
 ## Moves troops between the lord's own provinces. Returns null.
 ## If the target is hostile, returns a Battle for the caller to run.
-func move_army(src: Dictionary, dst: Dictionary, troops: Dictionary) -> Battle:
+## hero_mode: 1 = the hero here marches too, 0 = stays, -1 = auto (see Heroes.follows).
+func move_army(src: Dictionary, dst: Dictionary, troops: Dictionary, hero_mode := -1) -> Battle:
 	var lord_id: int = src["owner"]
+	var hero := Heroes.follows(src, dst, troops, hero_mode)
 	for k in troops:
 		src["army"][k] = src["army"].get(k, 0) - troops[k]
 	_clean_army(src)
@@ -310,12 +331,18 @@ func move_army(src: Dictionary, dst: Dictionary, troops: Dictionary) -> Battle:
 		for k in troops:
 			dst["army"][k] = dst["army"].get(k, 0) + troops[k]
 		dst["moved"] = true
+		if hero >= 0:
+			heroes[hero]["prov"] = dst["id"]
 		state_changed.emit()
 		return null
 	var defenders: Dictionary = dst["army"].duplicate()
 	if Battle.total(defenders) == 0 and dst["owner"] >= 0:
 		defenders = {"militia": int(dst["pop"] / 8.0)}
-	return Battle.new(lord_id, dst["owner"], dst["id"], src["id"], troops, defenders, dst["castle"], dst["terrain"])
+	var b := Battle.new(lord_id, dst["owner"], dst["id"], src["id"], troops, defenders, dst["castle"], dst["terrain"])
+	if hero >= 0:
+		heroes[hero]["prov"] = -1  # on the march
+	b.set_heroes(hero, Heroes.at(dst["id"]))
+	return b
 
 
 ## Applies a finished battle's result to the map.
@@ -345,7 +372,9 @@ func conclude_battle(b: Battle) -> void:
 				src["army"][k] = src["army"].get(k, 0) + b.att[k]
 			_clean_army(src)
 		_post("%s held %s against %s." % [dfn_name, dst["name"], att_name], b)
+	Heroes.after_battle(b, dst)
 	_check_victory()
+	battle_concluded.emit(b)
 	state_changed.emit()
 
 
@@ -362,6 +391,7 @@ func _check_lord(lord_id: int) -> void:
 	if owned.is_empty():
 		lord["alive"] = false
 		chronicle.append("%s has been destroyed!" % owner_name(lord_id))
+		Heroes.lord_destroyed(lord_id)
 		return
 	if provinces[lord["capital"]]["owner"] != lord_id:
 		owned.sort_custom(func(a, b): return a["castle"] * 1000 + a["pop"] > b["castle"] * 1000 + b["pop"])
@@ -370,6 +400,14 @@ func _check_lord(lord_id: int) -> void:
 
 
 func _check_victory() -> void:
+	if not campaign.is_empty():
+		var r := Campaign.check()
+		if r == 1:
+			winner = 0
+			return
+		if r == -1:
+			winner = -3  # campaign chapter failed
+		return  # in the campaign only the chapter's own goal (or losing everything) ends the game
 	var alive := lords.filter(func(l): return l["alive"])
 	if alive.size() == 1:
 		winner = alive[0]["id"]
@@ -398,9 +436,16 @@ func _run_from_current() -> int:
 			return -1
 		var lord: Dictionary = lords[current]
 		_start_turn_economy(current)
+		Heroes.start_turn(current)
+		Events.roll(current)
+		_check_victory()
+		if winner != -1:
+			state_changed.emit()
+			return -1
 		if not lord["ai"]:
 			state_changed.emit()
 			return current
+		Heroes.ai_turn(current)
 		if lord.get("legacy_ai", false):
 			load("res://tests/ai_legacy.gd").take_turn(current)
 		else:
@@ -448,11 +493,14 @@ func save_game() -> bool:
 		var c: Dictionary = l.duplicate()
 		c["color"] = l["color"].to_html()
 		ls.append(c)
-	var data := {"version": 1, "lords": ls, "provinces": dyn, "current": current, "season": season, "year": year, "difficulty": difficulty}
+	var data := {"version": 2, "lords": ls, "provinces": dyn, "current": current, "season": season, "year": year, "difficulty": difficulty,
+		"heroes": heroes, "pending_events": pending_events, "campaign": campaign}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(data))
+	f.close()
+	Platform.cloud_push(SAVE_PATH)
 	return true
 
 
@@ -487,6 +535,19 @@ func load_game() -> bool:
 	season = int(d["season"])
 	year = int(d["year"])
 	difficulty = int(d["difficulty"])
+	heroes.clear()
+	for h in d.get("heroes", []):
+		for k in ["lord", "prov", "level", "xp"]:
+			h[k] = int(h[k])
+		heroes.append(h)
+	pending_events.clear()
+	for e in d.get("pending_events", []):
+		e["lord"] = int(e["lord"])
+		e["prov"] = int(e["prov"])
+		pending_events.append(e)
+	campaign = d.get("campaign", {})
+	for k in campaign:
+		campaign[k] = int(campaign[k])
 	winner = -1
 	chronicle.clear()
 	in_game = true

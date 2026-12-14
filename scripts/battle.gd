@@ -19,6 +19,9 @@ var winner := ""  # "attacker" / "defender"
 var log_lines: Array[String] = []
 var att_faction := ""
 var def_faction := ""
+var att_hero := -1  # index into Game.heroes, see heroes.gd
+var def_hero := -1
+var routed := {}  # defenders who fled the field at the end (for the battle view)
 
 
 func _init(a_lord: int, d_lord: int, prov: int, src: int, a_army: Dictionary, d_army: Dictionary, castle_level: int, terr: String) -> void:
@@ -38,6 +41,11 @@ func _init(a_lord: int, d_lord: int, prov: int, src: int, a_army: Dictionary, d_
 		cb = Data.faction(def_faction)["castle_bonus"]
 	castle_mult = Data.CASTLES[castle_level]["def"] + (cb if castle_level > 0 else 0.0)
 	castle_mult *= 1.0 + Data.TERRAIN[terr]["def"]
+
+
+func set_heroes(a_hero: int, d_hero: int) -> void:
+	att_hero = a_hero
+	def_hero = d_hero
 
 
 static func total(army: Dictionary) -> int:
@@ -88,6 +96,8 @@ func _volley(src: Dictionary, src_fid: String, dst: Dictionary, ranged_only: boo
 			rng_share += dst[k]
 	cav_share /= dst_total
 	rng_share /= dst_total
+	var attacking := is_same(src, att)
+	var hero := att_hero if attacking else def_hero
 	var dmg := 0.0
 	for k in src:
 		var n: int = src[k]
@@ -96,9 +106,9 @@ func _volley(src: Dictionary, src_fid: String, dst: Dictionary, ranged_only: boo
 		var u := Data.unit_any(k)
 		var power := 0.0
 		if ranged_only:
-			power = u["rng"] * _bonus(src_fid, "ranged")
+			power = u["rng"] * _bonus(src_fid, "ranged") * Heroes.battle_mult(hero, u["role"], true, attacking)
 		else:
-			power = u["atk"] * _bonus(src_fid, u["role"])
+			power = u["atk"] * _bonus(src_fid, u["role"]) * Heroes.battle_mult(hero, u["role"], false, attacking)
 			if u["role"] == "pike":
 				power *= 1.0 + cav_share * 1.5
 			elif u["role"] == "cavalry":
@@ -132,12 +142,13 @@ func step() -> bool:
 		return false
 	round_no += 1
 	# Ranged volley: both sides shoot simultaneously.
-	var k1 := _volley(att, att_faction, def, true, castle_mult)
+	var def_tough := castle_mult * Heroes.defence_mult(def_hero)
+	var k1 := _volley(att, att_faction, def, true, def_tough)
 	var k2 := _volley(def, def_faction, att, true, 1.0)
 	_apply(def, k1)
 	_apply(att, k2)
 	# Melee clash.
-	var m1 := _volley(att, att_faction, def, false, castle_mult)
+	var m1 := _volley(att, att_faction, def, false, def_tough)
 	var m2 := _volley(def, def_faction, att, false, 1.0)
 	_apply(def, m1)
 	_apply(att, m2)
@@ -167,6 +178,7 @@ func _check_end() -> void:
 	elif at < total(att_start) * 0.3 and Game.is_ai(attacker_lord):
 		_finish("defender")  # AI attacker loses heart
 	elif dt < total(def_start) * 0.15 and dt < at * 0.25:
+		routed = def.duplicate()
 		def.clear()
 		_finish("attacker")  # defenders rout
 

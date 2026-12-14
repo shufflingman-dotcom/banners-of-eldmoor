@@ -7,7 +7,8 @@ extends Control
 ##
 ## Menu: add or reorder entries in _menu_entries(); layout and animation follow.
 ## Three layouts share the same parts: "column" (desktop, tablets), "narrow" (phones
-## held upright) and "split" (phones on their side, or a long menu).
+## held upright) and "wide" (phones on their side: title on top, two columns of buttons,
+## so every button stays thumb-sized on a short screen).
 
 const ART := "res://assets/ui/title/"
 const BANNER_ORDER := ["men", "elves", "darkelves", "goblins", "barbarians"]
@@ -21,7 +22,7 @@ const BASE_SCALE := 650.0 / 879.0   # the kit's panel is drawn 650 wide on a des
 static var _cache := {}
 
 var main
-## Set to "column", "narrow" or "split" to force a layout (tests).
+## Set to "column", "narrow" or "wide" to force a layout (tests).
 var force_layout := ""
 
 var _t := 0.0
@@ -41,9 +42,11 @@ var _entered := false
 ## The menu, top to bottom. Each entry: text, action, and optionally disabled / primary.
 func _menu_entries() -> Array:
 	var e := []
+	e.append({"text": "Campaign: The Broken Crown", "action": func(): main.show_campaign()})
 	e.append({"text": "New Game", "action": func(): main.show_setup(), "primary": true})
 	e.append({"text": "Continue Saved Game", "action": _continue, "disabled": not Game.has_save()})
-	e.append({"text": "Sound", "action": func(): SoundSettings.open(self)})
+	e.append({"text": "Settings", "action": func(): SettingsMenu.open(self)})
+	e.append({"text": "Achievements", "action": func(): AchievementsDialog.open(self)})
 	if not OS.has_feature("ios") and not OS.has_feature("web"):
 		e.append({"text": "Quit", "action": func(): get_tree().quit()})
 	return e
@@ -56,7 +59,6 @@ func _continue() -> void:
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	clip_contents = true
 	_build_backdrop()
 	resized.connect(_layout)
 	_layout()
@@ -67,7 +69,7 @@ func _ready() -> void:
 func _build_backdrop() -> void:
 	var under := ColorRect.new()
 	under.color = Color("#252c23")
-	under.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	under.name = "Under"
 	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(under)
 	_bg = TextureRect.new()
@@ -81,7 +83,6 @@ func _build_backdrop() -> void:
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)
 	_shade = ColorRect.new()
-	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://shaders/title_vignette.gdshader")
@@ -128,9 +129,8 @@ func _pick_mode(entries: int) -> String:
 		return force_layout
 	if size.y > size.x * 1.15:
 		return "narrow"
-	var touch := DisplayServer.is_touchscreen_available() or OS.has_feature("mobile") or OS.has_feature("web_ios") or OS.has_feature("web_android")
-	if entries > 5 or (touch and size.x > size.y * 1.5):
-		return "split"
+	if Settings.is_touch_device() and size.x > size.y * 1.6:
+		return "wide"
 	return "column"
 
 
@@ -145,16 +145,16 @@ func _build_column(mode: String) -> void:
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_column)
 	var head := _build_head(mode)
-	var nav := _build_nav(entries)
+	var nav := _build_nav(entries, 2 if mode == "wide" else 1)
 	_column.add_child(head)
 	_column.add_child(nav)
 	var w := 879.0
 	var h := 0.0
-	if mode == "split":
-		w = 126.0 + head.size.x + 64.0 + nav.size.x + 126.0
-		h = maxf(head.size.y + 150.0, nav.size.y + 190.0)
-		head.position = Vector2(126.0, (h - head.size.y) * 0.5 - 6.0)
-		nav.position = Vector2(w - 126.0 - nav.size.x, (h - nav.size.y) * 0.5)
+	if mode == "wide":
+		w = nav.size.x + 220.0
+		head.position = Vector2((w - head.size.x) * 0.5, 44.0)
+		nav.position = Vector2(110.0, head.position.y + head.size.y + 14.0)
+		h = nav.position.y + nav.size.y + 56.0
 	else:
 		if mode == "narrow":
 			w = 640.0
@@ -210,7 +210,7 @@ func _build_column(mode: String) -> void:
 	var inset := Vector2(38, 30) if mode == "narrow" else Vector2(70, 34)
 	var ver := _label("v" + str(ProjectSettings.get_setting("application/config/version")), null, 15, Color("#513827"))
 	ver.size = Vector2(200, 20)
-	ver.position = Vector2((w - 200.0) * 0.5, h - inset.y - 44.0)
+	ver.position = Vector2((w - 200.0) * 0.5, h - (55.0 if mode == "wide" else inset.y + 44.0))
 	_column.add_child(ver)
 
 
@@ -220,11 +220,12 @@ func _build_head(mode: String) -> Control:
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.name = "Head"
 	var w := 627.0 if mode != "narrow" else 540.0
+	var wide := mode == "wide"
 	var y := 0.0
 	# The five standards.
 	var ids := BANNER_ORDER.filter(func(f): return not RaceArt.anim(f).is_empty())
 	var row_w := minf(w, 540.0)
-	var bh := 126.0
+	var bh := 104.0 if wide else 126.0
 	for i in ids.size():
 		var b := TitleBanner.new()
 		b.fid = ids[i]
@@ -233,7 +234,7 @@ func _build_head(mode: String) -> Control:
 		b.position = Vector2((w - row_w) * 0.5 + row_w * (i + 0.5) / ids.size(), y + bh)
 		head.add_child(b)
 		_banners.append(b)
-	y += bh + 10.0
+	y += bh + (4.0 if wide else 10.0)
 	var eyebrow := _label("A CAMPAIGN OF FIVE FACTIONS", null, 15, INK_SOFT)
 	var ef := FontVariation.new()
 	ef.base_font = ThemeDB.fallback_font
@@ -243,10 +244,11 @@ func _build_head(mode: String) -> Control:
 	eyebrow.position = Vector2(0, y)
 	eyebrow.size = Vector2(w, 22)
 	eyebrow.name = "Eyebrow"
-	head.add_child(eyebrow)
-	y += 22.0 + 4.0
-	var two_lines := mode != "narrow"
-	var px := 80 if two_lines else 54
+	if not wide:
+		head.add_child(eyebrow)
+		y += 22.0 + 4.0
+	var two_lines := mode == "column"
+	var px := 80 if two_lines else (58 if wide else 54)
 	var title := _label("Banners of\nEldmoor" if two_lines else "Banners of Eldmoor", _serif(700, false, -3), px, INK)
 	title.add_theme_constant_override("line_spacing", -int(px * 0.2))
 	title.add_theme_color_override("font_shadow_color", Color("#f2cd89"))
@@ -257,29 +259,34 @@ func _build_head(mode: String) -> Control:
 	title.pivot_offset = title.size * 0.5
 	title.name = "Title"
 	head.add_child(title)
-	y += title.size.y + 8.0
+	y += title.size.y + (0.0 if wide else 8.0)
 	var tag := _label("Raise armies. Build castles. Conquer the realm.", _serif(400, true), 25, Color("#453022"))
 	tag.position = Vector2(-40, y)
-	tag.size = Vector2(w + 80, 34)
+	tag.size = Vector2(w + 80, 30 if wide else 34)
 	tag.name = "Tag"
 	head.add_child(tag)
-	y += 34.0
+	y += tag.size.y
 	head.size = Vector2(w, y)
 	return head
 
 
-func _build_nav(entries: Array) -> Control:
+func _build_nav(entries: Array, cols := 1) -> Control:
 	var nav := Control.new()
 	nav.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	nav.name = "Nav"
-	nav.size = Vector2(BTN.x, entries.size() * (BTN.y + BTN_GAP) - BTN_GAP)
+	var bw := BTN.x if cols == 1 else 430.0
+	var gap_x := 14.0
+	var rows := int(ceil(entries.size() / float(cols)))
+	nav.size = Vector2(cols * bw + (cols - 1) * gap_x, rows * (BTN.y + BTN_GAP) - BTN_GAP)
 	for i in entries.size():
 		var holder := Control.new()
-		holder.position = Vector2(0, i * (BTN.y + BTN_GAP))
-		holder.size = BTN
+		var in_row := mini(cols, entries.size() - (i / cols) * cols)
+		var row_w := in_row * bw + (in_row - 1) * gap_x
+		holder.position = Vector2((nav.size.x - row_w) * 0.5 + (i % cols) * (bw + gap_x), (i / cols) * (BTN.y + BTN_GAP))
+		holder.size = Vector2(bw, BTN.y)
 		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		nav.add_child(holder)
-		_buttons.append(_make_button(holder, entries[i]))
+		_buttons.append(_make_button(holder, entries[i], 23 if cols > 1 else 25))
 	return nav
 
 
@@ -322,7 +329,7 @@ func _button_style(state: String) -> StyleBoxTexture:
 	return _cache[key]
 
 
-func _make_button(holder: Control, e: Dictionary) -> Dictionary:
+func _make_button(holder: Control, e: Dictionary, font_px := 25) -> Dictionary:
 	var b := Button.new()
 	b.text = e["text"]
 	b.size = holder.size
@@ -330,7 +337,7 @@ func _make_button(holder: Control, e: Dictionary) -> Dictionary:
 	b.disabled = e.get("disabled", false)
 	b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	b.add_theme_font_override("font", _serif(700))
-	b.add_theme_font_size_override("font_size", 25)
+	b.add_theme_font_size_override("font_size", font_px)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color", "font_hover_pressed_color"]:
 		b.add_theme_color_override(c, CREAM)
 	b.add_theme_color_override("font_outline_color", Color(0.09, 0.055, 0.03, 0.85))
@@ -451,7 +458,8 @@ func _layout() -> void:
 		_build_column(mode)
 	# Fit the panel: the design's size on a desktop, as large as fits on a phone.
 	var most := BASE_SCALE if mode == "column" else 3.0
-	var k := minf(most, minf(s.x * 0.95 / _column_size.x, (s.y - 40.0) / _column_size.y))
+	var edge := 14.0 if mode == "wide" else 40.0
+	var k := minf(most, minf(s.x * 0.95 / _column_size.x, (s.y - edge) / _column_size.y))
 	_column.scale = Vector2(k, k)
 	(_shade.material as ShaderMaterial).set_shader_parameter("aspect", s.x / s.y)
 	_motes.position = s * 0.5
@@ -489,11 +497,16 @@ func _apply_motion() -> void:
 	var s := size
 	# The eye wanders a little by itself, so the scene is alive on touch screens too.
 	var look := _look * 0.7 + Vector2(sin(_t * 0.19), cos(_t * 0.15)) * 0.6
+	# The backdrop fills the whole window, even where the menu is inset for a notch.
+	var full := Rect2(-global_position, get_viewport_rect().size)
+	for r in [get_node("Under"), _shade]:
+		(r as Control).position = full.position
+		(r as Control).size = full.size
 	if _bg.texture:
 		var ts := _bg.texture.get_size()
-		var zoom := maxf(s.x / ts.x, s.y / ts.y) * (1.09 + 0.02 * sin(_t * 0.07))
+		var zoom := maxf(full.size.x / ts.x, full.size.y / ts.y) * (1.09 + 0.02 * sin(_t * 0.07))
 		_bg.size = ts * zoom
-		_bg.position = (s - _bg.size) * Vector2(0.5, 0.53) - look * Vector2(18, 11)
+		_bg.position = full.position + (full.size - _bg.size) * Vector2(0.5, 0.53) - look * Vector2(18, 11)
 	(_shade.material as ShaderMaterial).set_shader_parameter("drift", look * 0.01)
 	if _column:
 		# The panel floats a touch nearer than the world.

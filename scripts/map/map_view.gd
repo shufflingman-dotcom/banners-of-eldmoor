@@ -47,6 +47,7 @@ func _ready() -> void:
 	marks_tex = ImageTexture.create_from_image(marks_image)
 	mat.set_shader_parameter("owner_pal", pal_tex)
 	mat.set_shader_parameter("marks", marks_tex)
+	_setup_ground(mat)
 	sprite.material = mat
 	add_child(sprite)
 	detail = DetailLayer.new()
@@ -54,6 +55,7 @@ func _ready() -> void:
 	add_child(detail)
 	overlay = MapOverlay.new()
 	overlay.view = self
+	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(overlay)
 	camera = Camera2D.new()
 	add_child(camera)
@@ -63,11 +65,40 @@ func _ready() -> void:
 	refresh()
 
 
+## Close-up ground tiles (painted ones from assets/map/ground/ win over the generated stand-ins).
+func _setup_ground(mat: ShaderMaterial) -> void:
+	var order := ["plains", "forest", "hills", "mountains", "marsh"]
+	var tp := Image.create(256, 1, false, Image.FORMAT_RGBA8)
+	for p in Game.provinces:
+		tp.set_pixel(p["id"] + 1, 0, Color((order.find(p["terrain"]) + 1) / 8.0, 0, 0, 1))
+	mat.set_shader_parameter("terrain_pal", ImageTexture.create_from_image(tp))
+	var all_there := true
+	for pair in [["g_grass", "ground_grass"], ["g_meadow", "ground_meadow"], ["g_forest", "ground_forest"], ["g_hills", "ground_hills"],
+			["g_rock", "ground_rock"], ["g_marsh", "ground_marsh"], ["g_sand", "ground_sand"]]:
+		var t := MapArt.ground(pair[1])
+		if t == null:
+			all_there = false
+		mat.set_shader_parameter(pair[0], t)
+	mat.set_shader_parameter("has_ground", all_there)
+
+
 func _process(delta: float) -> void:
 	_time += delta
 	var mat := sprite.material as ShaderMaterial
 	mat.set_shader_parameter("time_s", _time)
 	mat.set_shader_parameter("zoom", camera.zoom.x)
+	detail.visible = Settings.map_details
+	if input_enabled:
+		_keyboard_pan(delta)
+
+
+## Arrow keys / WASD scroll the map (speed from Settings).
+func _keyboard_pan(delta: float) -> void:
+	var dir := Input.get_vector("pan_left", "pan_right", "pan_up", "pan_down")
+	if dir == Vector2.ZERO:
+		return
+	camera.position += dir * 900.0 * Settings.pan_speed * delta / camera.zoom.x
+	_clamp_camera()
 
 
 func refresh() -> void:
@@ -188,12 +219,20 @@ func _unhandled_input(event: InputEvent) -> void:
 				_clamp_camera()
 		get_viewport().set_input_as_handled()
 		return
+	# --- keyboard
+	if event.is_action_pressed("zoom_in"):
+		zoom_step(1.4)
+		return
+	if event.is_action_pressed("zoom_out"):
+		zoom_step(1.0 / 1.4)
+		return
 	# --- mouse (desktop)
 	if event is InputEventMouseButton:
+		var wheel := 1.12 if not Settings.invert_zoom else 1.0 / 1.12
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
-			_zoom_at(1.12, event.position)
+			_zoom_at(wheel, event.position)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
-			_zoom_at(1.0 / 1.12, event.position)
+			_zoom_at(1.0 / wheel, event.position)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
 				_press_pos = event.position
