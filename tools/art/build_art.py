@@ -80,7 +80,7 @@ def main() -> None:
         print("built", fid)
 
 
-ANIM = {"goblins": "Goblins", "elves": "Elves", "barbarians": "Barbarians", "darkelves": "Dark Elves"}
+ANIM = {"men": "Men", "goblins": "Goblins", "elves": "Elves", "barbarians": "Barbarians", "darkelves": "Dark Elves"}
 ANIM_SCALE = 0.75
 
 
