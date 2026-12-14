@@ -55,7 +55,7 @@ func _ready() -> void:
 	anchor_top = 1.0
 	anchor_bottom = 1.0
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	offset_left = 316  # right of the zoom buttons
+	offset_left = 324  # right of the zoom buttons
 	offset_bottom = -10
 	custom_minimum_size = Vector2(400, 0)
 	mouse_filter = Control.MOUSE_FILTER_STOP
