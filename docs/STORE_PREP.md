@@ -112,6 +112,7 @@ tools/steam/install_godotsteam.sh                  # never commit addons/godotst
 # Steam must be running and you must own the app (or use 480)
 ```
 
-GodotSteam for Godot 4.3 is the older line (Godot Asset Library asset 3866);
-when the project moves to Godot 4.4 or newer, use asset 2445 instead
-(`GODOTSTEAM_ASSET=2445 tools/steam/install_godotsteam.sh`).
+The project is on Godot 4.8, so the script installs GodotSteam for Godot 4.4
+and newer (Godot Asset Library asset 2445). This has not been tried with a
+real Steam app id yet; check that the GodotSteam release supports 4.8 when
+the Steam build is first switched on.

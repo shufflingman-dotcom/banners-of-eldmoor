@@ -1,10 +1,10 @@
 # Banners of Eldmoor
 
-An original fantasy conquest strategy game for Godot 4 (built and tested on 4.3; opens in newer 4.x).
+An original fantasy conquest strategy game for Godot 4 (built and tested on 4.8).
 Raise armies, sell your harvest, build castles, and conquer the 128 provinces of Eldmoor.
 
 ## Run it
-1. Install Godot 4.3 or newer (standard build, not .NET): https://godotengine.org/download
+1. Install Godot 4.8 or newer (standard build, not .NET): https://godotengine.org/download
 2. Open Godot, click **Import**, choose this folder's `project.godot`.
 3. Press **F5** (Play).
 
