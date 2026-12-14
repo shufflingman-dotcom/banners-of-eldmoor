@@ -17,6 +17,7 @@ const DEVICES := [
 	["iPhone 15", Vector2i(852, 393), Vector4(59, 0, 59, 21)],
 	["iPhone 15 Pro Max", Vector2i(932, 430), Vector4(59, 0, 59, 21)],
 	["iPad Air", Vector2i(1180, 820), Vector4(0, 24, 0, 20)],
+	["iPhone 15 upright", Vector2i(393, 852), Vector4(0, 59, 0, 34)],
 ]
 
 var out := "/tmp"
@@ -63,6 +64,19 @@ func _run() -> void:
 		await _frames()
 		main.apply_safe_area()
 		report.append("== %s %dx%d pt, UI scale %.2f" % [name, dev[1].x, dev[1].y, settings.effective_ui_scale()])
+		if dev[1].y > dev[1].x:
+			# Upright phone: the game must cover everything with the rotate card.
+			await _frames()
+			await RenderingServer.frame_post_draw
+			root.get_viewport().get_texture().get_image().save_png("%s/%s_rotate.png" % [out, slug])
+			if main.rotate_prompt.visible:
+				report.append("  ok   rotate prompt")
+			else:
+				failures += 1
+				report.append("  FAIL rotate prompt not shown")
+			main.queue_free()
+			await _frames()
+			continue
 		await _check(main, slug, "title", dev)
 		var s = SettingsMenu.open(main.ui_root.get_child(0))
 		for page in s._pages():

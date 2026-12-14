@@ -5,7 +5,7 @@ set -u
 GODOT="${1:-godot}"
 OUT="${2:-build/phone_check}"
 mkdir -p "$OUT"
-SIZES=(667x375 852x393 932x430 1180x820)
+SIZES=(667x375 852x393 932x430 1180x820 393x852)
 status=0
 for i in "${!SIZES[@]}"; do
   xvfb-run -a -s "-screen 0 1400x1000x24" "$GODOT" --rendering-driver opengl3 \

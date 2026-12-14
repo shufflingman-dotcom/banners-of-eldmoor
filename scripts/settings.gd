@@ -144,15 +144,34 @@ func effective_ui_scale() -> float:
 		return ui_scale
 	if not is_touch_device():
 		return 1.0
-	var win := Vector2(DisplayServer.window_get_size())
-	if DisplayServer.get_name() != "headless":
-		win /= maxf(DisplayServer.screen_get_scale(), 1.0)
+	var win := Vector2(DisplayServer.window_get_size()) * points_per_pixel()
 	var base := Vector2(
 		ProjectSettings.get_setting("display/window/size/viewport_width"),
 		ProjectSettings.get_setting("display/window/size/viewport_height"))
 	var stretch := minf(win.x / base.x, win.y / base.y)
 	# Our smallest buttons are 48 px at scale 1; aim for 44 points on screen.
 	return clampf(44.0 / (48.0 * stretch), 1.0, 1.8)
+
+
+## Screen points (CSS px on the web) per window pixel. Asking the browser for
+## its CSS size avoids guessing how the canvas was scaled for the device.
+func points_per_pixel() -> float:
+	if DisplayServer.get_name() == "headless":
+		return 1.0
+	var win_w := float(DisplayServer.window_get_size().x)
+	if OS.has_feature("web") and Engine.has_singleton("JavaScriptBridge") and win_w > 0:
+		var css = Engine.get_singleton("JavaScriptBridge").call("eval", "window.innerWidth", true)
+		if typeof(css) in [TYPE_INT, TYPE_FLOAT] and float(css) > 0:
+			return float(css) / win_w
+	return 1.0 / maxf(DisplayServer.screen_get_scale(), 1.0)
+
+
+## Phones held upright: the game is built for landscape, so we ask to rotate.
+func is_portrait_phone() -> bool:
+	if not is_touch_device():
+		return false
+	var w := DisplayServer.window_get_size()
+	return w.y > w.x
 
 
 func apply_ui_scale() -> void:
@@ -197,13 +216,13 @@ func safe_insets(vp: Viewport) -> Vector4:
 	if px == Vector4.ZERO:
 		px = _platform_insets(win)
 	var k := vis / win
-	var m := float(screen_margin) * DisplayServer.screen_get_scale() if DisplayServer.get_name() != "headless" else float(screen_margin)
+	var m := float(screen_margin) / points_per_pixel()
 	return Vector4((px.x + m) * k.x, (px.y + m) * k.y, (px.z + m) * k.x, (px.w + m) * k.y)
 
 
 func _platform_insets(win: Vector2) -> Vector4:
 	if OS.has_feature("web"):
-		return _web_insets()
+		return _web_insets() / points_per_pixel()
 	if not OS.has_feature("mobile"):
 		return Vector4.ZERO
 	var safe := DisplayServer.get_display_safe_area()
@@ -214,16 +233,16 @@ func _platform_insets(win: Vector2) -> Vector4:
 		maxf(0.0, screen.x - safe.end.x), maxf(0.0, screen.y - safe.end.y))
 
 
-## Mobile Safari reports notches through CSS env(safe-area-inset-*); the page
-## needs viewport-fit=cover (set in the Web export's head include).
+## Mobile Safari reports notches through CSS env(safe-area-inset-*), in CSS px;
+## the page needs viewport-fit=cover (set in the Web export's head include).
 func _web_insets() -> Vector4:
 	if not Engine.has_singleton("JavaScriptBridge"):
 		return Vector4.ZERO
 	var js := """(function(){var d=document.getElementById('eldmoor-safe');
 		if(!d){d=document.createElement('div');d.id='eldmoor-safe';
 		d.style.cssText='position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
-		document.body.appendChild(d);}var s=getComputedStyle(d);var r=window.devicePixelRatio||1;
-		return [s.paddingLeft,s.paddingTop,s.paddingRight,s.paddingBottom].map(function(v){return (parseFloat(v)||0)*r;}).join(',');})()"""
+		document.body.appendChild(d);}var s=getComputedStyle(d);
+		return [s.paddingLeft,s.paddingTop,s.paddingRight,s.paddingBottom].map(function(v){return parseFloat(v)||0;}).join(',');})()"""
 	var res = Engine.get_singleton("JavaScriptBridge").call("eval", js, true)
 	if typeof(res) != TYPE_STRING:
 		return Vector4.ZERO

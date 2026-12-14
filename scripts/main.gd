@@ -3,6 +3,7 @@ extends Node
 
 var ui_root: Control
 var map_view: MapView
+var rotate_prompt: RotatePrompt
 
 
 func _ready() -> void:
@@ -18,7 +19,20 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(apply_safe_area)
 	Settings.changed.connect(apply_safe_area)
 	apply_safe_area()
+	# Above everything (dialogs, toasts) while a phone is held upright.
+	var top := CanvasLayer.new()
+	top.layer = 100
+	add_child(top)
+	rotate_prompt = RotatePrompt.new()
+	rotate_prompt.theme = ui_root.theme
+	top.add_child(rotate_prompt)
+	_update_rotate_prompt()
+	get_viewport().size_changed.connect(_update_rotate_prompt)
 	show_title()
+
+
+func _update_rotate_prompt() -> void:
+	rotate_prompt.visible = Settings.is_portrait_phone()
 
 
 ## Keeps every menu and HUD button clear of notches, rounded corners and the
