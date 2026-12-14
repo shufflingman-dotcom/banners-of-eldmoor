@@ -31,6 +31,7 @@ func _ready() -> void:
 	_build_sidebar()
 	_build_card()
 	_build_mode_bar()
+	_build_zoom_buttons()
 	var hero_marks := HeroOverlay.new()
 	hero_marks.view = map_view
 	map_view.add_child(hero_marks)
@@ -108,6 +109,18 @@ func _build_card() -> void:
 	card.visible = false
 
 
+func _build_zoom_buttons() -> void:
+	var box := VBoxContainer.new()
+	box.anchor_top = 1.0
+	box.anchor_bottom = 1.0
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.offset_left = 244
+	box.offset_bottom = -12
+	add_child(box)
+	box.add_child(UIKit.button("+", func(): map_view.zoom_step(1.6), 60, 60))
+	box.add_child(UIKit.button("-", func(): map_view.zoom_step(1.0 / 1.6), 60, 60))
+
+
 func _build_mode_bar() -> void:
 	mode_bar = PanelContainer.new()
 	mode_bar.anchor_left = 0.5
@@ -181,13 +194,18 @@ func _fill_card() -> void:
 	if Battle.total(army) == 0:
 		card_box.add_child(UIKit.label("No soldiers here." if p["owner"] >= 0 else "Unguarded.", 16, UIKit.WOOD))
 	else:
-		var lines := []
+		var flow := HFlowContainer.new()
+		flow.custom_minimum_size = Vector2(340, 0)
+		flow.add_theme_constant_override("h_separation", 10)
 		for k in army:
-			lines.append("%s %d" % [Data.unit_any(k)["name"], army[k]])
-		var al := UIKit.label(", ".join(lines), 16)
-		al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		al.custom_minimum_size = Vector2(340, 0)
-		card_box.add_child(al)
+			var cell := HBoxContainer.new()
+			cell.add_theme_constant_override("separation", 4)
+			var pic := UnitPortrait.new("", k, 34)
+			pic.tooltip_text = Data.unit_any(k)["name"]
+			cell.add_child(pic)
+			cell.add_child(UIKit.label(str(army[k]), 18))
+			flow.add_child(cell)
+		card_box.add_child(flow)
 		if mine and p["moved"]:
 			card_box.add_child(UIKit.label("These troops have marched this season.", 14, UIKit.WOOD))
 	if mine:
@@ -320,6 +338,7 @@ func _show_hire() -> void:
 	info.text = "Treasury %d gold · Iron here %d · Men willing to serve %d" % [lord["gold"], p["iron"], Game.max_recruits(p)]
 	for u in Data.faction(fid)["units"]:
 		var row := HBoxContainer.new()
+		row.add_child(UnitPortrait.new(fid, u["id"], 52))
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
 		col.custom_minimum_size = Vector2(250, 0)
@@ -383,6 +402,7 @@ func _show_move_dialog(target: int) -> void:
 	var counters := {}
 	for k in src["army"]:
 		var row := HBoxContainer.new()
+		row.add_child(UnitPortrait.new("", k, 40))
 		var l := UIKit.label(Data.unit_any(k)["name"], 18)
 		l.custom_minimum_size = Vector2(220, 0)
 		row.add_child(l)
