@@ -1,0 +1,226 @@
+{
+  "title": "The Broken Crown",
+  "blurb": "Five linked battles for the throne of Eldmoor. Ser Edric Vale and any heroes he wins carry their experience from one chapter to the next.",
+  "chapters": [
+    {
+      "id": "c1",
+      "title": "I. The Red Fang",
+      "intro": "Twenty winters ago the High Crown of Eldmoor was shattered, and the old kingdom broke into squabbling lordships.\n\nNow goblins of the Red Fang pour from the hills and burn the villages of the Vale. Their warboss, Grizzletooth Skarn, swears he will gnaw the bones of House Vale.\n\nYoung Ser Edric Vale has a keep, a few hundred soldiers, and a great deal to prove.",
+      "objective_text": "Destroy Grizzletooth Skarn and the Red Fang before the end of Year 10.",
+      "outro": "The Red Fang is broken and Skarn's skull hangs above the gate of Edric's keep. Word of the young knight spreads across Eldmoor, all the way to the silver woods of the elves.",
+      "defeat": "The Vale burns, and House Vale is remembered only in goblin songs.",
+      "seed": 1101,
+      "difficulty": 0,
+      "player_gold": 260,
+      "player": {
+        "faction": "men",
+        "name": "Edric",
+        "house": "Vale",
+        "hero": "edric"
+      },
+      "rivals": [
+        {
+          "faction": "goblins",
+          "name": "Skarn",
+          "house": "the Red Fang",
+          "hero": "skarn",
+          "gold": 120
+        }
+      ],
+      "objective": {
+        "type": "destroy",
+        "lord": 1
+      },
+      "deadline": {
+        "year": 10,
+        "season": 3
+      },
+      "rival_income": 0.5
+    },
+    {
+      "id": "c2",
+      "title": "II. Oaths in Silverglade",
+      "intro": "The elves of Silverglade watch from their woods. Lady Maewen will pledge her archers only to a lord who can truly rule.\n\n\"Show us a realm, Ser Edric, not a raid,\" she says. \"Hold a broad land, and we will march beside you.\"\n\nBut the barbarian clans have smelled weakness and come raiding from the north.",
+      "objective_text": "Rule at least 22 provinces before the end of Year 5.",
+      "outro": "Lady Maewen kneels and lays her bow at Edric's feet. Rowena Thorne, the finest archer of the Vale, joins his council. The north still roars, but now the Vale has friends.",
+      "defeat": "The elves turn away, and the clans carve up the Vale between them.",
+      "seed": 2202,
+      "difficulty": 1,
+      "player_gold": 240,
+      "player": {
+        "faction": "men",
+        "name": "Edric",
+        "house": "Vale",
+        "hero": "edric"
+      },
+      "rivals": [
+        {
+          "faction": "barbarians",
+          "name": "Sigrun",
+          "house": "the Storm Clan",
+          "hero": "sigrun",
+          "gold": 180
+        },
+        {
+          "faction": "goblins",
+          "name": "Snikkit",
+          "house": "the Wolf Warrens",
+          "hero": "snikkit",
+          "gold": 100
+        }
+      ],
+      "objective": {
+        "type": "provinces",
+        "count": 22
+      },
+      "deadline": {
+        "year": 5,
+        "season": 3
+      },
+      "reward_hero": "rowena"
+    },
+    {
+      "id": "c3",
+      "title": "III. The Ironhide Chief",
+      "intro": "Hrodvar Ironhide, chief of all the clans, has gathered the greatest war host the north has seen in a generation.\n\nHe will not stop until his axes reach the southern sea. The only way to end this war is to take his great hall and break the clans' pride.",
+      "objective_text": "Capture Hrodvar Ironhide's capital before the end of Year 10.",
+      "outro": "The great hall falls. Hrodvar is carried from the field, and the clans swear to keep the peace. Among the ruins, Edric finds letters sealed with a black crescent. Someone has been paying the clans to make war.",
+      "defeat": "Hrodvar's host sweeps south, and the Vale is lost beneath the axes of the north.",
+      "seed": 3303,
+      "difficulty": 1,
+      "player_gold": 260,
+      "player": {
+        "faction": "men",
+        "name": "Edric",
+        "house": "Vale",
+        "hero": "edric"
+      },
+      "rivals": [
+        {
+          "faction": "barbarians",
+          "name": "Hrodvar",
+          "house": "Ironhide",
+          "hero": "hrodvar",
+          "gold": 220
+        },
+        {
+          "faction": "goblins",
+          "name": "Snikkit",
+          "house": "the Wolf Warrens",
+          "hero": "snikkit",
+          "gold": 120
+        }
+      ],
+      "objective": {
+        "type": "capture_capital",
+        "lord": 1
+      },
+      "deadline": {
+        "year": 10,
+        "season": 3
+      },
+      "rival_income": 0.55
+    },
+    {
+      "id": "c4",
+      "title": "IV. The Long Night",
+      "intro": "The black crescent belongs to Vexra Nightveil, Queen of the Duskfen. Her gold bought the goblins and the clans. Now she comes herself.\n\nHer dark riders strike from every side, and the remnants of the Red Fang rise again to join her. The Vale must endure until the thaw.",
+      "objective_text": "Keep hold of your capital until the end of Winter, Year 4.",
+      "outro": "The thaw comes, and the dark riders melt back into the fens. The Vale has survived the Long Night. Marshal Brannoc, who held the walls through the darkest weeks, pledges his sword to Edric for life.",
+      "defeat": "The walls fall in the dark. The Duskfen claims the Vale.",
+      "seed": 4404,
+      "difficulty": 1,
+      "player_gold": 380,
+      "player": {
+        "faction": "men",
+        "name": "Edric",
+        "house": "Vale",
+        "hero": "edric"
+      },
+      "rivals": [
+        {
+          "faction": "darkelves",
+          "name": "Vexra",
+          "house": "the Duskfen",
+          "hero": "vexra",
+          "gold": 400
+        },
+        {
+          "faction": "goblins",
+          "name": "Grub",
+          "house": "the Deep Warrens",
+          "hero": "grub",
+          "gold": 200
+        },
+        {
+          "faction": "darkelves",
+          "name": "Malachar",
+          "house": "the Hex Tower",
+          "hero": "malachar",
+          "gold": 250
+        }
+      ],
+      "objective": {
+        "type": "survive",
+        "keep_capital": true
+      },
+      "deadline": {
+        "year": 4,
+        "season": 3
+      },
+      "reward_hero": "brannoc",
+      "rival_income": 0.9
+    },
+    {
+      "id": "c5",
+      "title": "V. The Broken Crown",
+      "intro": "The Duskfen is weakened, the clans are quiet, and the elves stand ready. Only one thing remains: the throne itself.\n\nLord Corvane of Highmoor, who calls himself the Pretender King, has made a pact with Vexra's last captains. He sits in his throne city, guarded by every rival lord in Eldmoor. Take that city and the Broken Crown is Edric's.",
+      "objective_text": "Seize the Pretender's throne city from Lord Corvane of Highmoor.",
+      "outro": "Under a sky full of banners, the shards of the High Crown are forged anew. King Edric Vale rules Eldmoor, and for the first time in a generation the realm is at peace.\n\nThe chronicle of the Broken Crown is complete.",
+      "defeat": "The Pretender takes the throne, and Eldmoor falls into a long dark age.",
+      "seed": 5505,
+      "difficulty": 1,
+      "player_gold": 420,
+      "player": {
+        "faction": "men",
+        "name": "Edric",
+        "house": "Vale",
+        "hero": "edric"
+      },
+      "rivals": [
+        {
+          "faction": "men",
+          "name": "Corvane",
+          "house": "Highmoor",
+          "gold": 260
+        },
+        {
+          "faction": "darkelves",
+          "name": "Ilsyth",
+          "house": "the Duskfen",
+          "hero": "ilsyth",
+          "gold": 180
+        },
+        {
+          "faction": "barbarians",
+          "name": "Ulf",
+          "house": "the Grey Hills",
+          "hero": "ulf",
+          "gold": 160
+        },
+        {
+          "faction": "goblins",
+          "name": "Skarn the Younger",
+          "house": "the Red Fang",
+          "hero": "skarn",
+          "gold": 120
+        }
+      ],
+      "objective": {
+        "type": "capture_capital",
+        "lord": 1
+      },
+      "rival_income": 0.6
+    }
+  ]
+}

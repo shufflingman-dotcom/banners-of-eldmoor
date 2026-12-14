@@ -33,6 +33,7 @@ func _ready() -> void:
 	v.add_child(UIKit.label("Banners of Eldmoor", 44, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(UIKit.label("Raise armies. Build castles. Conquer the realm.", 18, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(UIKit.spacer(10))
+	v.add_child(UIKit.button("Campaign: The Broken Crown", func(): main.show_campaign()))
 	v.add_child(UIKit.button("New Game", func(): main.show_setup()))
 	var cont := UIKit.button("Continue Saved Game", _continue)
 	cont.disabled = not Game.has_save()

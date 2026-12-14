@@ -15,6 +15,7 @@ var modal_layer: Control
 var selected := -1
 var move_mode := false
 var _dirty := true
+var _over_shown := false
 
 
 func _ready() -> void:
@@ -24,6 +25,9 @@ func _ready() -> void:
 	_build_card()
 	_build_mode_bar()
 	_build_zoom_buttons()
+	var hero_marks := HeroOverlay.new()
+	hero_marks.view = map_view
+	map_view.add_child(hero_marks)
 	if not Tutorial.is_done() and Game.human_count() == 1:
 		_start_tutorial()
 	modal_layer = Control.new()
@@ -47,6 +51,7 @@ func _build_sidebar() -> void:
 	sidebar = Sidebar.new()
 	add_child(sidebar)
 	sidebar.castle_pressed.connect(_go_capital)
+	sidebar.heroes_pressed.connect(_show_heroes)
 	sidebar.realm_pressed.connect(_show_realm)
 	sidebar.menu_pressed.connect(_show_menu)
 	sidebar.end_turn_pressed.connect(_end_turn)
@@ -137,6 +142,12 @@ func _fill_card() -> void:
 	card_box.add_child(UIKit.label("%s · %s people · %s" % [Data.TERRAIN[p["terrain"]]["name"], UIKit.num(p["pop"]), "No castle" if p["castle"] == 0 else Data.CASTLES[p["castle"]]["name"]], 16))
 	if mine:
 		card_box.add_child(UIKit.label("Food %d · Wood %d · Stone %d · Iron %d" % [p["food"], p["wood"], p["stone"], p["iron"]], 16))
+	var hero := Heroes.at(p["id"])
+	if hero >= 0:
+		var hl := UIKit.label("★ " + Heroes.display_name(Game.heroes[hero]), 16, UIKit.ACCENT)
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		hl.custom_minimum_size = Vector2(340, 0)
+		card_box.add_child(hl)
 	var army: Dictionary = p["army"]
 	if Battle.total(army) == 0:
 		card_box.add_child(UIKit.label("No soldiers here." if p["owner"] >= 0 else "Unguarded.", 16, UIKit.WOOD))
@@ -366,6 +377,18 @@ func _show_move_dialog(target: int) -> void:
 		counters[k] = c
 		row.add_child(c)
 		v.add_child(row)
+	var hero_go := [0]
+	var hero := Heroes.at(src["id"])
+	if hero >= 0 and not (not hostile and Heroes.at(dst["id"]) != -1):
+		hero_go[0] = 1
+		var hn: String = Heroes.def(Game.heroes[hero]["key"])["name"]
+		var hb := UIKit.button("", func(): pass, 0, 48)
+		var upd_h := func(): hb.text = ("★ %s leads this army" if hero_go[0] == 1 else "%s stays behind") % hn
+		hb.pressed.connect(func():
+			hero_go[0] = 1 - hero_go[0]
+			upd_h.call())
+		upd_h.call()
+		v.add_child(hb)
 	var btns := HBoxContainer.new()
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(btns)
@@ -380,7 +403,7 @@ func _show_move_dialog(target: int) -> void:
 		_close(m[0])
 		_cancel_move()
 		Sound.play("march")
-		var b := Game.move_army(src, dst, troops)
+		var b := Game.move_army(src, dst, troops, hero_go[0])
 		if b != null:
 			_run_battle(b)
 		else:
@@ -399,6 +422,93 @@ func _run_battle(b: Battle) -> void:
 		_dirty = true
 		Game.chronicle.clear()
 		_check_game_over())
+
+
+func _show_heroes() -> void:
+	var lord := _me()
+	var m := _modal("Heroes of %s" % lord["house"], 700)
+	var v: VBoxContainer = m[1]
+	var mine := Heroes.of_lord(lord["id"])
+	if mine.is_empty():
+		v.add_child(UIKit.label("No heroes ride under your banner.", 18, UIKit.WOOD))
+	for idx in mine:
+		var h: Dictionary = Game.heroes[idx]
+		var d := Heroes.def(h["key"])
+		var row := HBoxContainer.new()
+		v.add_child(row)
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 0)
+		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(col)
+		col.add_child(UIKit.label("%s, %s" % [d["name"], d["title"]], 19))
+		var lv: Array = Heroes.data()["levels"]
+		var next_txt := "max level" if h["level"] >= lv.size() else "%d/%d renown" % [h["xp"], int(lv[h["level"]])]
+		var info := UIKit.label("Level %d (%s) · %s: %s · at %s" % [h["level"], next_txt, Heroes.trait_info(h["key"])["name"], Heroes.trait_info(h["key"])["desc"], Game.provinces[h["prov"]]["name"]], 13, UIKit.WOOD)
+		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		info.custom_minimum_size = Vector2(520, 0)
+		col.add_child(info)
+		row.add_child(UIKit.button("Find", func():
+			_close(m[0])
+			selected = h["prov"]
+			map_view.focus_on(h["prov"])
+			_dirty = true, 90, 48))
+	v.add_child(UIKit.label("Every hero gives their army +5% per level, and grows by winning battles.", 14, UIKit.WOOD))
+	var avail := Heroes.available_for(lord["id"])
+	if mine.size() < int(Heroes.data()["max_per_lord"]) and not avail.is_empty():
+		v.add_child(UIKit.label("Summon a hero to your capital for %d gold:" % Heroes.hire_cost(lord["id"]), 18, UIKit.ACCENT))
+		for d in avail:
+			var row := HBoxContainer.new()
+			v.add_child(row)
+			var l := UIKit.label("%s, %s · %s" % [d["name"], d["title"], Heroes.data()["traits"][d["trait"]]["desc"]], 14)
+			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			l.custom_minimum_size = Vector2(500, 0)
+			row.add_child(l)
+			var b := UIKit.button("Summon", func():
+				Heroes.hire(lord["id"], d["key"])
+				Sound.play("hire")
+				_close(m[0])
+				_show_heroes(), 110, 48)
+			b.disabled = not Heroes.can_hire(lord["id"])
+			row.add_child(b)
+		if Heroes.at(lord["capital"]) != -1:
+			v.add_child(UIKit.label("A hero is already at your capital. March them out to make room.", 14, UIKit.WOOD))
+	v.add_child(UIKit.button("Close", func(): _close(m[0])))
+
+
+## Shows random events waiting for the current human lord, one modal each.
+func _show_pending_events() -> void:
+	var mine := Game.pending_events.filter(func(e): return e["lord"] == Game.current)
+	Game.pending_events = Game.pending_events.filter(func(e): return e["lord"] != Game.current)
+	for pe in mine:
+		var e := Events.by_id(pe["id"])
+		var m := _modal(e["title"], 560)
+		var v: VBoxContainer = m[1]
+		var t := UIKit.label(Events.describe(e, pe["prov"]), 18)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size = Vector2(520, 0)
+		v.add_child(t)
+		if pe["prov"] >= 0:
+			v.add_child(UIKit.button("Show me", func(): map_view.focus_on(pe["prov"]), 0, 44))
+		if e.has("choices"):
+			for i in e["choices"].size():
+				var c: Dictionary = e["choices"][i]
+				var b := UIKit.button(c["label"].replace("{gold}", UIKit.num(Events.cost_of(c))), func():
+					var res := Events.choose(e, Game.current, pe["prov"], i)
+					if Events.cost_of(c) > 0:
+						Sound.play("coins")
+					if res != "":
+						Game.chronicle.append(e["title"] + ": " + res)
+					_close(m[0]))
+				b.disabled = _me()["gold"] < Events.cost_of(c)
+				v.add_child(b)
+		else:
+			if pe.get("result", "") != "":
+				var r := UIKit.label(pe["result"], 16, UIKit.ACCENT if e.get("good", false) else UIKit.WOOD)
+				r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				r.custom_minimum_size = Vector2(520, 0)
+				v.add_child(r)
+			v.add_child(UIKit.button("So be it", func(): _close(m[0])))
 
 
 func _show_realm() -> void:
@@ -476,6 +586,7 @@ func _begin_human_turn(first: bool) -> void:
 	Sound.play("turn")
 	var news := Game.chronicle.duplicate()
 	Game.chronicle.clear()
+	_show_pending_events()
 	if Game.human_count() > 1 or not news.is_empty() or first:
 		var l := _me()
 		var m := _modal("", 560)
@@ -485,6 +596,11 @@ func _begin_human_turn(first: bool) -> void:
 		v.add_child(b)
 		v.add_child(UIKit.label("%s, Lord %s of %s" % [Game.season_name(), l["name"], l["house"]], 22, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
 		v.add_child(UIKit.label("Your treasury holds %s gold." % UIKit.num(l["gold"]), 18, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
+		if not Game.campaign.is_empty():
+			var gl := UIKit.label("Goal: " + Campaign.objective_text(), 16, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+			gl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			gl.custom_minimum_size = Vector2(500, 0)
+			v.add_child(gl)
 		if news.is_empty():
 			v.add_child(UIKit.label("All is quiet in the realm.", 16, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER))
 		else:
@@ -498,7 +614,11 @@ func _begin_human_turn(first: bool) -> void:
 
 
 func _check_game_over() -> void:
-	if Game.winner == -1:
+	if Game.winner == -1 or _over_shown:
+		return
+	_over_shown = true
+	if not Game.campaign.is_empty():
+		_campaign_over()
 		return
 	var m := _modal("", 560)
 	var v: VBoxContainer = m[1]
@@ -512,3 +632,34 @@ func _check_game_over() -> void:
 	else:
 		v.add_child(UIKit.label("Every human lord has fallen.", 28, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
 	v.add_child(UIKit.button("Return to Title", func(): main.show_title()))
+
+
+func _campaign_over() -> void:
+	var ch := Campaign.chapter(int(Game.campaign["chapter"]))
+	var won := Game.winner == 0
+	Sound.play("victory" if won else "defeat")
+	var m := _modal(ch["title"], 640)
+	var v: VBoxContainer = m[1]
+	var l: Dictionary = Game.lords[0]
+	var b := Banner.new(l["color"], Data.faction(l["faction"])["emblem"], 72)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(b)
+	v.add_child(UIKit.label("Victory!" if won else "Defeat", 32, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+	var t := UIKit.label(ch["outro"] if won else ch["defeat"], 17)
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size = Vector2(600, 0)
+	v.add_child(t)
+	var i := int(Game.campaign["chapter"])
+	if won:
+		Campaign.complete()
+		if ch.has("reward_hero"):
+			v.add_child(UIKit.label("%s will join you in the next chapter." % Heroes.def(ch["reward_hero"])["name"], 16, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER))
+	var btns := HBoxContainer.new()
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(btns)
+	if not won:
+		btns.add_child(UIKit.button("Try Again", func():
+			Campaign.start(i)
+			main.start_game(), 180))
+	btns.add_child(UIKit.button("Campaign", func(): main.show_campaign(), 180))
+	Game.campaign = {}

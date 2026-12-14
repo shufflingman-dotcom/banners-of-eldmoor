@@ -131,6 +131,11 @@ func _side_header(lord_id: int, role: String) -> Control:
 	h.add_child(b)
 	h.add_child(UIKit.label(Game.owner_name(lord_id), 16, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	h.add_child(UIKit.label(role, 14, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER))
+	var hero := battle.att_hero if role == "Attacker" else battle.def_hero
+	if hero >= 0:
+		var hl := UIKit.label("Led by " + Heroes.display_name(Game.heroes[hero]), 14, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		h.add_child(hl)
 	return h
 
 

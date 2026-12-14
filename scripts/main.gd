@@ -40,6 +40,13 @@ func show_setup() -> void:
 	ui_root.add_child(s)
 
 
+func show_campaign() -> void:
+	_clear()
+	var c := CampaignScreen.new()
+	c.main = self
+	ui_root.add_child(c)
+
+
 func start_game() -> void:
 	_clear()
 	map_view = MapView.new()
