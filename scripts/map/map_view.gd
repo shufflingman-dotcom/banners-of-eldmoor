@@ -224,6 +224,22 @@ func focus_on(id: int) -> void:
 	_vel = Vector2.ZERO
 
 
+## Glide and zoom so a province and all of `others` are on screen together
+## (used when picking where to attack, so every target can be seen and tapped).
+func frame_provinces(id: int, others: Array) -> void:
+	var box := Rect2(Game.provinces[id]["center"], Vector2.ZERO)
+	for o in others:
+		box = box.expand(Game.provinces[o]["center"])
+	box = box.grow(90.0)
+	# Leave room for the HUD: the sidebar on the left, the bar along the top.
+	var view := get_viewport_rect().size * Vector2(0.62, 0.7)
+	_zoom_goal = clampf(minf(view.x / box.size.x, view.y / box.size.y), MIN_ZOOM, 3.0)
+	# Centre them in the part of the screen to the right of the sidebar.
+	# (and a little below the bar of instructions along the top).
+	_glide_to = box.get_center() - get_viewport_rect().size * Vector2(0.14, 0.05) / _zoom_goal
+	_vel = Vector2.ZERO
+
+
 ## Put the camera somewhere at once, with no easing.
 func jump_to(pos: Vector2, zoom: float) -> void:
 	_glide_to = Vector2.INF

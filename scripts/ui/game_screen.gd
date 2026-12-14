@@ -16,6 +16,7 @@ var guide_btn: Button
 
 var selected := -1
 var move_mode := false
+var _march_from_guide := false  # picking a target on the map for the turn guide's March step
 var _dirty := true
 var _over_shown := false
 
@@ -126,9 +127,12 @@ func _build_mode_bar() -> void:
 	add_child(mode_bar)
 	var h := HBoxContainer.new()
 	mode_bar.add_child(h)
-	mode_lbl = UIKit.label("Tap a glowing province to march there", 20)
+	h.add_child(UIKit.back_button(_back_from_move))
+	mode_lbl = UIKit.label("Tap a glowing province to attack it or march there", 20)
+	mode_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mode_lbl.custom_minimum_size = Vector2(260, 0)
+	mode_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(mode_lbl)
-	h.add_child(UIKit.button("Cancel", _cancel_move, 120, 48))
 	mode_bar.visible = false
 
 
@@ -156,8 +160,8 @@ func _refresh() -> void:
 func _fill_card() -> void:
 	for c in card_box.get_children():
 		c.queue_free()
-	if selected < 0:
-		card.visible = false
+	if selected < 0 or move_mode:
+		card.visible = false  # while choosing a target the glowing lands must stay visible
 		return
 	card.visible = true
 	var p: Dictionary = Game.provinces[selected]
@@ -221,7 +225,7 @@ func _on_tap(id: int) -> void:
 		if id in _move_targets():
 			_show_move_dialog(id)
 		elif id == selected:
-			_cancel_move()
+			_back_from_move()
 		return
 	if id != selected:
 		Sound.play("select", 0.05)
@@ -254,6 +258,32 @@ func _cancel_move() -> void:
 	_dirty = true
 
 
+## The March step of the turn guide sends you here: the map, zoomed so the
+## army and every land it can reach are in view, glowing to be tapped.
+func pick_target_on_map(src: int) -> void:
+	close_guide()
+	selected = src
+	_march_from_guide = true
+	map_view.frame_provinces(src, Game.provinces[src]["neighbors"])
+	_start_move()
+
+
+## Back out of choosing a target: to the turn guide if it sent us, else the map.
+func _back_from_move() -> void:
+	_cancel_move()
+	if _march_from_guide:
+		_march_from_guide = false
+		open_guide(2)
+
+
+## After an army marched or fought for the guide, carry on with the March step.
+func _resume_guide_march() -> void:
+	if _march_from_guide:
+		_march_from_guide = false
+		if Game.winner == -1:
+			open_guide(2)
+
+
 func _go_capital() -> void:
 	var cap: int = _me()["capital"]
 	selected = cap
@@ -263,9 +293,10 @@ func _go_capital() -> void:
 
 # ------------------------------------------------------------ dialogs
 
-func _modal(title: String, width := 560) -> Array:
+## A dialog over the map. Its Back button closes it (or runs on_back(backdrop)).
+func _modal(title: String, width := 560, on_back := Callable(), with_back := true) -> Array:
 	map_view.input_enabled = false
-	var m := UIKit.modal(modal_layer, title, Vector2(width, 0))
+	var m := UIKit.modal(modal_layer, title, Vector2(width, 0), on_back if on_back.is_valid() else _close, with_back)
 	return m
 
 
@@ -342,11 +373,16 @@ func fill_hire(v: VBoxContainer, p: Dictionary, done: Callable, cancel := Callab
 		cost_lbl.text = "Cost: %s gold, %s iron, %s men" % [UIKit.num(g), UIKit.num(iron), UIKit.num(men)]
 		hire_btn.disabled = men == 0 or g > lord["gold"] or iron > p["iron"] or men > Game.max_recruits(p)
 	info.text = "Treasury %s gold · Iron here %s · Men willing to serve %s" % [UIKit.num(lord["gold"]), UIKit.num(p["iron"]), UIKit.num(Game.max_recruits(p))]
+	# Phones: the counter goes under the unit's name instead of beside it.
+	var narrow := get_viewport_rect().size.x < 1100.0
 	for u in Data.faction(fid)["units"]:
 		var row := HBoxContainer.new()
-		var narrow := get_viewport_rect().size.x < 800.0
-		if not narrow:
-			row.add_child(UnitPortrait.new(fid, u["id"], 52))
+		var line: BoxContainer = row
+		if narrow:
+			line = VBoxContainer.new()
+			line.add_theme_constant_override("separation", 2)
+			line.add_child(row)
+		row.add_child(UnitPortrait.new(fid, u["id"], 44 if narrow else 52))
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
 		col.custom_minimum_size = Vector2(180 if narrow else 250, 0)
@@ -362,8 +398,12 @@ func fill_hire(v: VBoxContainer, p: Dictionary, done: Callable, cancel := Callab
 		var c := Counter.new(afford)
 		c.changed.connect(func(_v): upd.call())
 		counters[u["id"]] = c
-		row.add_child(c)
-		v.add_child(row)
+		if narrow:
+			c.size_flags_horizontal = Control.SIZE_SHRINK_END
+			line.add_child(c)
+		else:
+			row.add_child(c)
+		v.add_child(line)
 	v.add_child(cost_lbl)
 	upd.call()
 	var btns := HBoxContainer.new()
@@ -426,7 +466,9 @@ func _show_move_dialog(target: int) -> void:
 		var row := HBoxContainer.new()
 		row.add_child(UnitPortrait.new("", k, 40))
 		var l := UIKit.label(Data.unit_any(k)["name"], 18)
-		l.custom_minimum_size = Vector2(220, 0)
+		l.custom_minimum_size = Vector2(150 if get_viewport_rect().size.x < 1100.0 else 220, 0)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		row.add_child(l)
 		var c := Counter.new(src["army"][k], src["army"][k])
 		counters[k] = c
@@ -463,7 +505,8 @@ func _show_move_dialog(target: int) -> void:
 			_run_battle(b)
 		else:
 			selected = target
-			_dirty = true, 160))
+			_dirty = true
+			_resume_guide_march(), 160))
 
 
 func _run_battle(b: Battle) -> void:
@@ -476,7 +519,8 @@ func _run_battle(b: Battle) -> void:
 		selected = bt.province_id
 		_dirty = true
 		Game.chronicle.clear()
-		_check_game_over())
+		_check_game_over()
+		_resume_guide_march())
 
 
 func _show_heroes() -> void:
@@ -537,7 +581,20 @@ func _show_pending_events() -> void:
 	Game.pending_events = Game.pending_events.filter(func(e): return e["lord"] != Game.current)
 	for pe in mine:
 		var e := Events.by_id(pe["id"])
-		var m := _modal(e["title"], 560)
+		# Back on a choice means the option that costs nothing ("Refuse", "Send them away").
+		var free_choice := -1
+		if e.has("choices"):
+			for ci in e["choices"].size():
+				if Events.cost_of(e["choices"][ci]) == 0:
+					free_choice = ci
+		var on_back := Callable()
+		if free_choice >= 0:
+			on_back = func(bk):
+				var res := Events.choose(e, Game.current, pe["prov"], free_choice)
+				if res != "":
+					Game.chronicle.append(e["title"] + ": " + res)
+				_close(bk)
+		var m := _modal(e["title"], 560, on_back, not e.has("choices") or free_choice >= 0)
 		var v: VBoxContainer = m[1]
 		var t := UIKit.label(Events.describe(e, pe["prov"]), 18)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -725,7 +782,7 @@ func _check_game_over() -> void:
 	if not Game.campaign.is_empty():
 		_campaign_over()
 		return
-	var m := _modal("", 560)
+	var m := _modal("", 560, Callable(), false)
 	var v: VBoxContainer = m[1]
 	Sound.play("victory" if Game.winner >= 0 and not Game.is_ai(Game.winner) else "defeat")
 	Sound.duck_music(5.0)
@@ -743,7 +800,7 @@ func _campaign_over() -> void:
 	var ch := Campaign.chapter(int(Game.campaign["chapter"]))
 	var won := Game.winner == 0
 	Sound.play("victory" if won else "defeat")
-	var m := _modal(ch["title"], 640)
+	var m := _modal(ch["title"], 640, Callable(), false)
 	var v: VBoxContainer = m[1]
 	var l: Dictionary = Game.lords[0]
 	var b := Banner.new(l["color"], Data.faction(l["faction"])["emblem"], 72)

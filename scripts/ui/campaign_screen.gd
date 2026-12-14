@@ -17,7 +17,6 @@ func _ready() -> void:
 	add_child(bg)
 	var scroll := ScrollContainer.new()
 	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
 	var center := CenterContainer.new()
 	center.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -28,7 +27,7 @@ func _ready() -> void:
 	center.add_child(panel)
 	var v := VBoxContainer.new()
 	panel.add_child(v)
-	v.add_child(UIKit.label(Campaign.data()["title"], 36, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(UIKit.title_row(Campaign.data()["title"], UIKit.back_button(func(): main.show_title()), 36))
 	var blurb := UIKit.label(Campaign.data()["blurb"], 16, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.custom_minimum_size = Vector2(600, 0)
@@ -100,7 +99,6 @@ func _briefing(i: int) -> void:
 	var btns := HBoxContainer.new()
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(btns)
-	btns.add_child(UIKit.button("Back", func(): m[0].queue_free(), 160))
 	btns.add_child(UIKit.button("Ride Out!", func():
 		Campaign.start(i)
 		main.start_game(), 200))

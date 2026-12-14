@@ -11,6 +11,7 @@ const WOOD := Color(0.30, 0.20, 0.12)
 static func make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = 20
+	t.default_font = ui_font()
 	var panel := _box(PARCHMENT, WOOD, 4, 10)
 	panel.content_margin_left = 16
 	panel.content_margin_right = 16
@@ -46,6 +47,17 @@ static func make_theme() -> Theme:
 	t.set_constant("h_separation", "GridContainer", 10)
 	t.set_constant("v_separation", "GridContainer", 6)
 	return t
+
+
+## The built-in UI font plus a tiny symbol font (★ ⚔ ♛ ✓ ...). Browsers have no
+## system fonts to fall back on, so without it those showed as empty boxes on iPhone.
+static func ui_font() -> Font:
+	var f := FontVariation.new()
+	f.base_font = ThemeDB.fallback_font
+	var sym = load("res://assets/fonts/EldmoorSymbols.ttf")
+	if sym:
+		f.fallbacks = [sym]
+	return f
 
 
 static func _box(bg: Color, border: Color, bw: int, radius: int, copy_margins: StyleBoxFlat = null) -> StyleBoxFlat:
@@ -85,8 +97,11 @@ static func small_button(text: String, cb: Callable) -> Button:
 	return button(text, cb, 56, 48)
 
 
-## A centred modal panel on a dimmed backdrop. Returns [backdrop, vbox].
-static func modal(parent: Node, title: String, min_size := Vector2(560, 0)) -> Array:
+## A centred modal panel on a dimmed backdrop, with a "‹ Back" button in its
+## top-left corner. Back runs on_back(backdrop) if given, else just closes it;
+## pass with_back = false only where leaving makes no sense (game over).
+## Returns [backdrop, vbox, back_button or null].
+static func modal(parent: Node, title: String, min_size := Vector2(560, 0), on_back := Callable(), with_back := true) -> Array:
 	var back := ColorRect.new()
 	back.color = Color(0, 0, 0, 0.45)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -106,9 +121,39 @@ static func modal(parent: Node, title: String, min_size := Vector2(560, 0)) -> A
 	clamp_w.call_deferred()
 	var v := VBoxContainer.new()
 	panel.add_child(fit_scroll(v, back, 56))
-	if title != "":
+	var back_btn: Button = null
+	if with_back:
+		back_btn = back_button(func():
+			if on_back.is_valid():
+				on_back.call(back)
+			elif is_instance_valid(back):
+				back.queue_free())
+		v.add_child(title_row(title, back_btn))
+	elif title != "":
 		v.add_child(label(title, 28, ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
-	return [back, v]
+	return [back, v, back_btn]
+
+
+## The standard "‹ Back" button: same size and place on every screen.
+static func back_button(cb: Callable) -> Button:
+	var b := button("‹ Back", cb, 104, 48)
+	b.name = "BackButton"
+	return b
+
+
+## [Back]  Title  [balancing gap], so the title stays centred.
+static func title_row(title: String, back_btn: Button, size := 28) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_child(back_btn)
+	var t := label(title, size, ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size.x = 120
+	row.add_child(t)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(back_btn.custom_minimum_size.x, 0)
+	row.add_child(gap)
+	return row
 
 
 ## Wraps `content` in a ScrollContainer that is exactly as tall as the content
@@ -116,7 +161,8 @@ static func modal(parent: Node, title: String, min_size := Vector2(560, 0)) -> A
 ## Keeps dialogs usable on short phone screens at large UI sizes.
 static func fit_scroll(content: Control, frame: Control, reserve := 40) -> ScrollContainer:
 	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	# Too wide for a phone? It pans sideways (drag) rather than running off the screen.
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.follow_focus = true
 	scroll.add_child(content)
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -129,7 +175,10 @@ static func fit_scroll(content: Control, frame: Control, reserve := 40) -> Scrol
 			avail = frame.get_viewport_rect().size.y - reserve
 		# Leave room for the scrollbar when it shows, so it never covers buttons.
 		var bar := scroll.get_v_scroll_bar().get_combined_minimum_size().x + 6 if want.y > avail else 0.0
-		scroll.custom_minimum_size = Vector2(want.x + bar, minf(want.y, avail))
+		var wide := frame.size.x - 48 if frame.size.x > 0 else frame.get_viewport_rect().size.x - 48
+		var w := minf(want.x + bar, wide)
+		var hbar := scroll.get_h_scroll_bar().get_combined_minimum_size().y + 4 if want.x + bar > wide else 0.0
+		scroll.custom_minimum_size = Vector2(w, minf(want.y + hbar, avail))
 	content.minimum_size_changed.connect(fit)
 	frame.resized.connect(fit)
 	fit.call_deferred()

@@ -11,7 +11,7 @@ const STEPS := [
 	{"key": "build", "title": "Build defences",
 		"hint": "Pick a province and strengthen its castle. Walls make defenders fight harder."},
 	{"key": "march", "title": "Attack or march",
-		"hint": "Pick an army, then a neighbouring land to attack or reinforce."},
+		"hint": "Pick an army, then choose on the map which neighbouring land to attack or reinforce."},
 	{"key": "end", "title": "End your turn",
 		"hint": ""},
 ]
@@ -85,7 +85,6 @@ func _ready() -> void:
 	_strip_scroll.add_child(_strip)
 
 	_body_scroll = ScrollContainer.new()
-	_body_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_body_scroll)
 	_body = VBoxContainer.new()
@@ -111,10 +110,13 @@ func next() -> void:
 	refresh()
 
 
+## Back a step; from the first step, back out to the map.
 func back() -> void:
 	if step > 0:
 		step -= 1
 		refresh()
+	else:
+		show_map()
 
 
 ## Hide the guide and play on the map, looking at the province in hand.
@@ -138,7 +140,6 @@ func refresh() -> void:
 	_title.text = s["title"]
 	var where := "Step %d of %d" % [step + 1, STEPS.size() - 1] if step < STEPS.size() - 1 else Game.season_name()
 	_sub.text = "%s · %s gold" % [where, UIKit.num(lord["gold"])]
-	_back_btn.disabled = step == 0
 	_next_btn.text = "End Turn" if step == STEPS.size() - 1 else "Next ›"
 	for c in _strip.get_children():
 		c.queue_free()
@@ -173,7 +174,10 @@ func refresh() -> void:
 		b.pressed.connect(func():
 			Sound.play("select", 0.05)
 			picked[key] = id
-			refresh())
+			if key == "march":
+				gs.pick_target_on_map(id)  # straight to the map to choose a target
+			else:
+				refresh())
 		_strip.add_child(b)
 		if p["id"] == pid:
 			_scroll_into_view.call_deferred(b)
@@ -255,31 +259,14 @@ func _fill_build(p: Dictionary) -> void:
 func _fill_march(src: Dictionary) -> void:
 	var army := UIKit.label("Army in %s: %s men" % [src["name"], UIKit.num(Battle.total(src["army"]))], 20, UIKit.INK)
 	_body.add_child(army)
-	var targets: Array = src["neighbors"].map(func(n): return Game.provinces[n])
-	# Enemies first (weakest first), then your own lands to reinforce.
-	targets.sort_custom(func(a, b):
-		var ha: bool = a["owner"] != Game.current
-		var hb: bool = b["owner"] != Game.current
-		if ha != hb:
-			return ha
-		return _defenders(a) < _defenders(b))
-	for dst in targets:
-		var hostile: bool = dst["owner"] != Game.current
-		var txt: String
-		if hostile:
-			txt = "⚔ Attack %s · %s · ~%s defenders%s" % [dst["name"], Game.owner_name(dst["owner"]), UIKit.num(_defenders(dst)),
-				"" if dst["castle"] == 0 else " · " + Data.CASTLES[dst["castle"]]["name"]]
-		else:
-			txt = "➜ March to %s (yours, %s men)" % [dst["name"], UIKit.num(Battle.total(dst["army"]))]
-		var b := UIKit.button(txt, func(): pass, 0, BTN_H)
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		b.clip_text = true
-		var did: int = dst["id"]
-		b.pressed.connect(func():
-			gs.selected = src["id"]
-			gs._show_move_dialog(did))
-		_body.add_child(b)
+	var foes: Array = src["neighbors"].filter(func(n): return Game.provinces[n]["owner"] != Game.current)
+	var info := UIKit.label("%d enemy %s next to it. On the map, the lands it can reach glow: tap one to attack it, or one of your own to march there." % [foes.size(), "land lies" if foes.size() == 1 else "lands lie"], 16, UIKit.WOOD)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body.add_child(info)
+	var go := UIKit.button("⚔  Choose where to attack on the map", func(): gs.pick_target_on_map(src["id"]), 0, BTN_H + 8)
+	go.add_theme_font_size_override("font_size", 24)
+	go.name = "AttackOnMap"
+	_body.add_child(go)
 
 
 func _defenders(p: Dictionary) -> int:
