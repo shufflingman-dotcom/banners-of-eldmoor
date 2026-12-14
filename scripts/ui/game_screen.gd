@@ -496,7 +496,7 @@ func _show_pending_events() -> void:
 		t.custom_minimum_size = Vector2(520, 0)
 		v.add_child(t)
 		if pe["prov"] >= 0:
-			v.add_child(UIKit.button("Show me", func(): map_view.focus_on(pe["prov"]), 0, 44))
+			v.add_child(UIKit.button("Show me", func(): map_view.focus_on(pe["prov"]), 0, 48))
 		if e.has("choices"):
 			for i in e["choices"].size():
 				var c: Dictionary = e["choices"][i]

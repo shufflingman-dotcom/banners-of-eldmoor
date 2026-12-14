@@ -40,6 +40,7 @@ func _ready() -> void:
 	panel.patch_margin_bottom = 90
 	add_child(panel)
 	var m := MarginContainer.new()
+	margins = m
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	m.add_theme_constant_override("margin_left", 24)
 	m.add_theme_constant_override("margin_right", 24)
@@ -98,7 +99,8 @@ func _ready() -> void:
 	for entry in [["My Castle", castle_pressed], ["Heroes", heroes_pressed], ["Realm", realm_pressed], ["Menu", menu_pressed], ["End Turn", end_turn_pressed]]:
 		var b := Button.new()
 		b.text = entry[0]
-		b.custom_minimum_size = Vector2(0, 46)
+		# 46 px fits five buttons on desktop; phones need 48+ to reach 44 pt.
+		b.custom_minimum_size = Vector2(0, 50 if Settings.is_touch_device() else 46)
 		b.add_theme_font_override("font", RaceArt.serif(true))
 		b.add_theme_font_size_override("font_size", 18)
 		for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -138,6 +140,7 @@ func _divider() -> Control:
 ## On short screens (phones at a touch-friendly UI size) drop the decorative
 ## parts so the stats and all four buttons still fit.
 var _fit_h := -1.0
+var margins: MarginContainer
 
 func _fit_height() -> void:
 	var h := get_parent_area_size().y
@@ -150,6 +153,13 @@ func _fit_height() -> void:
 	lord_line.visible = h >= 520.0
 	watermark.get_parent().visible = not compact
 	title.visible = h >= 430.0
+	# Phones in landscape: also drop the dividers and tighten the frame so the
+	# stats and all five full-size buttons fit.
+	var tight := h < 470.0
+	for d in dividers:
+		d.visible = not tight
+	margins.add_theme_constant_override("margin_top", 12 if tight else 20)
+	margins.add_theme_constant_override("margin_bottom", 12 if tight else 22)
 
 
 func _process(delta: float) -> void:
