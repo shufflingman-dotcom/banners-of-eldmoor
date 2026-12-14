@@ -1,7 +1,6 @@
 class_name DetailLayer
 extends Node2D
 ## Close-up life on the map. Fades in as the camera zooms in:
-##   zoom > ~0.9  dirt roads between neighbouring provinces
 ##   zoom > ~1.6  villages: houses, fields, pastures, windmills
 ##   zoom > ~3    people walking, livestock grazing, chimney smoke
 ## Everything is generated once per province from a fixed seed, and drawn
@@ -14,11 +13,10 @@ const LIFE_ZOOM := 3.0
 var view: MapView
 var t := 0.0
 var villages := {}  # province id -> Dictionary
-var roads: Array = []  # [PackedVector2Array]
 
 
 func _ready() -> void:
-	_build_roads()
+	pass
 
 
 func _process(delta: float) -> void:
@@ -28,34 +26,6 @@ func _process(delta: float) -> void:
 
 
 # ------------------------------------------------------------ generation
-
-func _build_roads() -> void:
-	var seen := {}
-	for p in Game.provinces:
-		for n in p["neighbors"]:
-			var key := Vector2i(mini(p["id"], n), maxi(p["id"], n))
-			if seen.has(key):
-				continue
-			seen[key] = true
-			var a: Vector2 = p["center"]
-			var b: Vector2 = Game.provinces[n]["center"]
-			var rng := RandomNumberGenerator.new()
-			rng.seed = key.x * 1009 + key.y
-			var mid := (a + b) * 0.5 + (b - a).orthogonal().normalized() * rng.randf_range(-0.18, 0.18) * a.distance_to(b)
-			var pts := PackedVector2Array()
-			var on_land := true
-			for i in 17:
-				var u := i / 16.0
-				var q := a.lerp(mid, u).lerp(mid.lerp(b, u), u)
-				# Gentle wiggle.
-				q += (b - a).orthogonal().normalized() * sin(u * 9.0 + key.x) * 2.0
-				if view.province_at(q) < 0:
-					on_land = false
-					break
-				pts.append(q)
-			if on_land:
-				roads.append(pts)
-
 
 func _village(pid: int) -> Dictionary:
 	if villages.has(pid):
@@ -174,12 +144,6 @@ func _draw() -> void:
 	if zoom < ROAD_ZOOM:
 		return
 	var vis := _visible_rect().grow(80)
-	var road_a := clampf((zoom - ROAD_ZOOM) / 1.3, 0.0, 1.0)
-	var rw := clampf(1.8 / zoom, 0.35, 1.0)
-	for pts in roads:
-		if vis.has_point(pts[0]) or vis.has_point(pts[pts.size() - 1]) or vis.has_point(pts[8]):
-			draw_polyline(pts, Color(0.36, 0.27, 0.16, 0.55 * road_a), 2.6 * rw, true)
-			draw_polyline(pts, Color(0.70, 0.60, 0.42, 0.75 * road_a), 1.6 * rw, true)
 	if zoom < VILLAGE_ZOOM:
 		return
 	var va := clampf((zoom - VILLAGE_ZOOM) / 0.6, 0.0, 1.0)
@@ -208,14 +172,7 @@ func _roof_colour(owner: int, tone: float) -> Color:
 
 
 func _draw_village(p: Dictionary, v: Dictionary, a: float, life: float) -> void:
-	# Trampled ground and plaza.
 	var c: Vector2 = p["center"]
-	for i in 6:
-		draw_circle(c + Vector2(sin(i * 1.7) * 6, cos(i * 2.3) * 5), 18.0 - i * 1.5, Color(0.55, 0.48, 0.32, 0.10 * a))
-	draw_circle(v["plaza"], 6.0, Color(0.62, 0.58, 0.50, 0.55 * a))
-	# Paths to each house.
-	for h in v["houses"]:
-		draw_line(v["plaza"], h["pos"] + Vector2(0, 2), Color(0.66, 0.57, 0.40, 0.55 * a), 1.0, true)
 	for f in v["fields"]:
 		_draw_field(f, a)
 	for ps in v["pastures"]:
