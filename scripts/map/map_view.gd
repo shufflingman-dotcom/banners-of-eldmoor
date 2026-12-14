@@ -102,8 +102,8 @@ func _screen_to_world(screen: Vector2) -> Vector2:
 
 func _clamp_camera() -> void:
 	var view := get_viewport_rect().size / camera.zoom
-	var lo := view * 0.5 - Vector2(120, 120) / camera.zoom
-	var hi := Game.map_size - view * 0.5 + Vector2(120, 120) / camera.zoom
+	var lo := view * 0.5 - Vector2(40, 40) / camera.zoom
+	var hi := Game.map_size - view * 0.5 + Vector2(40, 40) / camera.zoom
 	for axis in 2:
 		if lo[axis] > hi[axis]:
 			camera.position[axis] = Game.map_size[axis] * 0.5

@@ -3,6 +3,12 @@ extends Node2D
 ## Draws castles, army banners with troop counts, capitals, sea lanes and names.
 
 var view: MapView
+var t := 0.0
+
+
+func _process(delta: float) -> void:
+	t += delta
+	queue_redraw()
 
 
 func _draw() -> void:
@@ -21,16 +27,16 @@ func _draw() -> void:
 		var is_cap: bool = o >= 0 and Game.lords[o]["capital"] == p["id"]
 		var s := clampf(inv, 0.7, 2.2)
 		if p["castle"] > 0:
-			_draw_castle(c + Vector2(0, -6) * s, p["castle"], col, s)
+			_draw_castle(c + Vector2(0, -6) * s, p["castle"], col, s, p["id"])
 		if is_cap:
 			_draw_crown(c + Vector2(0, -42) * s, s)
 		var men := Battle.total(p["army"])
 		if men > 0 and o >= 0:
-			var pos := c + Vector2(22, -4) * s
-			draw_line(pos, pos + Vector2(0, -34) * s, Color(0.25, 0.15, 0.08), 3 * s)
-			draw_rect(Rect2(pos + Vector2(0, -34) * s, Vector2(22, 14) * s), col)
-			if p["moved"]:
-				draw_rect(Rect2(pos + Vector2(0, -34) * s, Vector2(22, 14) * s), Color(0, 0, 0, 0.35))
+			var pos := c + Vector2(24, -38) * s
+			var em: String = Data.faction(Game.lords[o]["faction"])["emblem"]
+			# Bigger armies carry bigger standards.
+			var big := clampf(0.85 + men / 400.0, 0.85, 1.35)
+			Cloth.draw_pole_flag(self, pos, 26 * s * big, 16 * s * big, col, em, t, p["id"] * 1.7, false, p["moved"])
 		if men > 0 and (o >= 0 or zoom > 0.8):
 			var txt := str(men)
 			var fs := int(16 * s)
@@ -45,28 +51,61 @@ func _draw() -> void:
 			draw_string(font, c + Vector2(-nsz.x / 2, 42 * s), p["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, Color(1, 0.97, 0.88))
 
 
-func _draw_castle(c: Vector2, level: int, col: Color, s: float) -> void:
-	var wall := Color(0.88, 0.86, 0.8) if level >= 2 else Color(0.6, 0.42, 0.25)
+func _draw_castle(c: Vector2, level: int, col: Color, s: float, seed_id: int) -> void:
+	var ink := Color(0.16, 0.11, 0.07)
+	var stone := Color(0.86, 0.83, 0.76) if level >= 2 else Color(0.62, 0.44, 0.26)
+	var dark := stone.darkened(0.3)
+	var roof := col.darkened(0.25)
 	var w := (18 + level * 6) * s
-	var h := (12 + level * 4) * s
+	var h := (11 + level * 4) * s
+	# Ground shadow.
+	_ellipse(c + Vector2(3 * s, 1 * s), Vector2(w * 0.75, 5 * s), Color(0, 0, 0, 0.3))
+	# Curtain wall: lit front, shaded side, crenellations.
 	var base := Rect2(c + Vector2(-w / 2, -h), Vector2(w, h))
-	draw_rect(base, wall)
-	draw_rect(base, Color(0.2, 0.15, 0.1), false, 1.5 * s)
-	# Towers.
-	var tw := 6 * s
-	for x in [-w / 2 - tw / 2, w / 2 - tw / 2]:
-		var tr := Rect2(c + Vector2(x, -h - 8 * s), Vector2(tw, h + 8 * s))
-		draw_rect(tr, wall)
-		draw_rect(tr, Color(0.2, 0.15, 0.1), false, 1.5 * s)
+	draw_rect(base, stone)
+	draw_rect(Rect2(base.position + Vector2(w * 0.62, 0), Vector2(w * 0.38, h)), dark)
+	var merlon := 3.0 * s
+	var x := -w / 2
+	while x < w / 2 - merlon * 0.5:
+		draw_rect(Rect2(c + Vector2(x, -h - merlon), Vector2(merlon, merlon)), stone if x < w * 0.12 else dark)
+		x += merlon * 2
+	draw_rect(base, ink, false, 1.2 * s)
+	# Gate.
+	draw_rect(Rect2(c + Vector2(-3 * s, -7 * s), Vector2(6 * s, 7 * s)), ink)
+	draw_circle(c + Vector2(0, -7 * s), 3 * s, ink)
+	# Towers with conical roofs in the owner's colour.
+	var tw := (6 + level) * s
+	var th := h + 8 * s
+	for tx in [-w / 2 - tw / 2, w / 2 - tw / 2]:
+		var tr := Rect2(c + Vector2(tx, -th), Vector2(tw, th))
+		draw_rect(tr, stone if tx < 0 else dark)
+		draw_rect(tr, ink, false, 1.2 * s)
+		draw_rect(Rect2(tr.position + Vector2(tw * 0.35, th * 0.25), Vector2(tw * 0.3, 3 * s)), ink)
+		if level >= 2:
+			var tip := tr.position + Vector2(tw / 2, -tw * 1.1)
+			draw_colored_polygon(PackedVector2Array([tr.position + Vector2(-1 * s, 0), tip, tr.position + Vector2(tw + 1 * s, 0)]), roof)
+			draw_polyline(PackedVector2Array([tr.position + Vector2(-1 * s, 0), tip, tr.position + Vector2(tw + 1 * s, 0)]), ink, 1.0 * s)
+	var top := c + Vector2(0, -h - 4 * s)
 	if level >= 3:
-		var keep := Rect2(c + Vector2(-5 * s, -h - 14 * s), Vector2(10 * s, 14 * s))
-		draw_rect(keep, wall)
-		draw_rect(keep, Color(0.2, 0.15, 0.1), false, 1.5 * s)
-	draw_rect(Rect2(c + Vector2(-3 * s, -7 * s), Vector2(6 * s, 7 * s)), Color(0.2, 0.12, 0.06))
-	# Pennant in owner colour.
-	var top := c + Vector2(0, -h - (14 if level >= 3 else 4) * s)
-	draw_line(top, top + Vector2(0, -12 * s), Color(0.2, 0.15, 0.1), 1.5 * s)
-	draw_colored_polygon(PackedVector2Array([top + Vector2(0, -12 * s), top + Vector2(10 * s, -9 * s), top + Vector2(0, -6 * s)]), col)
+		# Central keep.
+		var kw := 11 * s
+		var kh := 16 * s
+		var keep := Rect2(c + Vector2(-kw / 2, -h - kh), Vector2(kw, kh))
+		draw_rect(keep, stone)
+		draw_rect(Rect2(keep.position + Vector2(kw * 0.55, 0), Vector2(kw * 0.45, kh)), dark)
+		draw_rect(keep, ink, false, 1.2 * s)
+		var tip := keep.position + Vector2(kw / 2, -kw)
+		draw_colored_polygon(PackedVector2Array([keep.position + Vector2(-1.5 * s, 0), tip, keep.position + Vector2(kw + 1.5 * s, 0)]), roof)
+		top = tip
+	Cloth.draw_pole_flag(self, top + Vector2(0, -12 * s), 13 * s, 6 * s, col, "", t, seed_id * 2.3, true)
+
+
+func _ellipse(c: Vector2, r: Vector2, color: Color) -> void:
+	var pts := PackedVector2Array()
+	for i in 16:
+		var a := TAU * i / 16.0
+		pts.append(c + Vector2(cos(a) * r.x, sin(a) * r.y))
+	draw_colored_polygon(pts, color)
 
 
 func _draw_crown(c: Vector2, s: float) -> void:
