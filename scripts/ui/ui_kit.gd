@@ -1,0 +1,111 @@
+class_name UIKit
+## Theme and small builders for the code-built, touch-friendly UI.
+
+const PARCHMENT := Color(0.91, 0.84, 0.68)
+const PARCHMENT_DARK := Color(0.80, 0.70, 0.52)
+const INK := Color(0.22, 0.14, 0.08)
+const ACCENT := Color(0.62, 0.12, 0.10)
+const WOOD := Color(0.30, 0.20, 0.12)
+
+
+static func make_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 20
+	var panel := _box(PARCHMENT, WOOD, 4, 10)
+	panel.content_margin_left = 16
+	panel.content_margin_right = 16
+	panel.content_margin_top = 12
+	panel.content_margin_bottom = 12
+	t.set_stylebox("panel", "PanelContainer", panel)
+	t.set_stylebox("panel", "Panel", panel)
+	var btn := _box(PARCHMENT_DARK, WOOD, 3, 8)
+	btn.content_margin_left = 14
+	btn.content_margin_right = 14
+	btn.content_margin_top = 8
+	btn.content_margin_bottom = 8
+	t.set_stylebox("normal", "Button", btn)
+	t.set_stylebox("hover", "Button", _box(Color(0.86, 0.76, 0.56), WOOD, 3, 8, btn))
+	t.set_stylebox("pressed", "Button", _box(Color(0.70, 0.58, 0.40), WOOD, 3, 8, btn))
+	t.set_stylebox("disabled", "Button", _box(Color(0.75, 0.70, 0.62), Color(0.5, 0.45, 0.4), 3, 8, btn))
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_color("font_color", "Button", INK)
+	t.set_color("font_hover_color", "Button", ACCENT)
+	t.set_color("font_pressed_color", "Button", INK)
+	t.set_color("font_disabled_color", "Button", Color(0.45, 0.4, 0.35))
+	t.set_color("font_focus_color", "Button", INK)
+	t.set_color("font_color", "Label", INK)
+	var le := _box(Color(0.97, 0.93, 0.82), WOOD, 2, 6)
+	le.content_margin_left = 10
+	le.content_margin_right = 10
+	t.set_stylebox("normal", "LineEdit", le)
+	t.set_stylebox("focus", "LineEdit", le)
+	t.set_color("font_color", "LineEdit", INK)
+	t.set_color("caret_color", "LineEdit", INK)
+	t.set_constant("separation", "VBoxContainer", 8)
+	t.set_constant("separation", "HBoxContainer", 8)
+	t.set_constant("h_separation", "GridContainer", 10)
+	t.set_constant("v_separation", "GridContainer", 6)
+	return t
+
+
+static func _box(bg: Color, border: Color, bw: int, radius: int, copy_margins: StyleBoxFlat = null) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = bg
+	s.border_color = border
+	s.set_border_width_all(bw)
+	s.set_corner_radius_all(radius)
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_size = 3
+	if copy_margins:
+		s.content_margin_left = copy_margins.content_margin_left
+		s.content_margin_right = copy_margins.content_margin_right
+		s.content_margin_top = copy_margins.content_margin_top
+		s.content_margin_bottom = copy_margins.content_margin_bottom
+	return s
+
+
+static func label(text: String, size := 20, color := INK, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.horizontal_alignment = align
+	return l
+
+
+static func button(text: String, cb: Callable, min_w := 0, min_h := 56) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(min_w, min_h)
+	b.pressed.connect(cb)
+	return b
+
+
+static func small_button(text: String, cb: Callable) -> Button:
+	return button(text, cb, 56, 48)
+
+
+## A centred modal panel on a dimmed backdrop. Returns [backdrop, vbox].
+static func modal(parent: Node, title: String, min_size := Vector2(560, 0)) -> Array:
+	var back := ColorRect.new()
+	back.color = Color(0, 0, 0, 0.45)
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.mouse_filter = Control.MOUSE_FILTER_STOP
+	parent.add_child(back)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = min_size
+	center.add_child(panel)
+	var v := VBoxContainer.new()
+	panel.add_child(v)
+	if title != "":
+		v.add_child(label(title, 28, ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+	return [back, v]
+
+
+static func spacer(h := 8) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, h)
+	return c

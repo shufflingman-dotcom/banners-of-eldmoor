@@ -1,0 +1,146 @@
+class_name SetupScreen
+extends Control
+## Pick up to six lords: name, house, race and who controls them.
+
+const CONTROL_NAMES := ["Human", "Computer", "Off"]
+
+var main
+var slots: Array = []  # Array of Dictionary with widget refs and values
+var difficulty := 1
+var diff_btn: Button
+var start_btn: Button
+var warn: Label
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var bg := ColorRect.new()
+	bg.color = Color(0.17, 0.12, 0.08)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	var scroll := ScrollContainer.new()
+	scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(scroll)
+	var margin := MarginContainer.new()
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for side in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + side, 16)
+	scroll.add_child(margin)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.add_child(v)
+	v.add_child(UIKit.label("Choose the Lords of Eldmoor", 32, UIKit.PARCHMENT, HORIZONTAL_ALIGNMENT_CENTER))
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(grid)
+	var factions := Data.FACTION_ORDER.duplicate()
+	for i in 6:
+		var s := {
+			"name": Data.DEFAULT_LORD_NAMES[i], "house": Data.DEFAULT_HOUSES[i],
+			"faction": factions[i % factions.size()], "control": 0 if i == 0 else (1 if i < 4 else 2),
+			"color": Data.LORD_COLORS[i],
+		}
+		grid.add_child(_make_slot(s))
+		slots.append(s)
+	var bottom := HBoxContainer.new()
+	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(bottom)
+	bottom.add_child(UIKit.button("Back", func(): main.show_title(), 140))
+	diff_btn = UIKit.button("", _cycle_diff, 240)
+	bottom.add_child(diff_btn)
+	start_btn = UIKit.button("Begin Conquest", _start, 240)
+	bottom.add_child(start_btn)
+	warn = UIKit.label("", 18, Color(1, 0.6, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(warn)
+	_refresh()
+
+
+func _make_slot(s: Dictionary) -> Control:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := VBoxContainer.new()
+	panel.add_child(v)
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	var banner := Banner.new(s["color"], Data.faction(s["faction"])["emblem"], 48)
+	top.add_child(banner)
+	var names := VBoxContainer.new()
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(names)
+	var name_edit := LineEdit.new()
+	name_edit.text = s["name"]
+	name_edit.max_length = 14
+	name_edit.custom_minimum_size = Vector2(0, 44)
+	name_edit.text_changed.connect(func(t): s["name"] = t)
+	names.add_child(name_edit)
+	var house_edit := LineEdit.new()
+	house_edit.text = s["house"]
+	house_edit.max_length = 14
+	house_edit.custom_minimum_size = Vector2(0, 44)
+	house_edit.text_changed.connect(func(t): s["house"] = t)
+	names.add_child(house_edit)
+	var fbtn := UIKit.button("", func(): _cycle_faction(s), 0, 48)
+	v.add_child(fbtn)
+	var blurb := UIKit.label("", 14)
+	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	blurb.custom_minimum_size = Vector2(0, 40)
+	v.add_child(blurb)
+	var cbtn := UIKit.button("", func(): _cycle_control(s), 0, 48)
+	v.add_child(cbtn)
+	s["w_banner"] = banner
+	s["w_faction"] = fbtn
+	s["w_blurb"] = blurb
+	s["w_control"] = cbtn
+	s["w_panel"] = panel
+	return panel
+
+
+func _cycle_faction(s: Dictionary) -> void:
+	var i := Data.FACTION_ORDER.find(s["faction"])
+	s["faction"] = Data.FACTION_ORDER[(i + 1) % Data.FACTION_ORDER.size()]
+	_refresh()
+
+
+func _cycle_control(s: Dictionary) -> void:
+	s["control"] = (s["control"] + 1) % 3
+	_refresh()
+
+
+func _cycle_diff() -> void:
+	difficulty = (difficulty + 1) % 3
+	_refresh()
+
+
+func _refresh() -> void:
+	var active := 0
+	var humans := 0
+	for s in slots:
+		var f := Data.faction(s["faction"])
+		s["w_banner"].emblem = f["emblem"]
+		s["w_faction"].text = f["name"]
+		s["w_blurb"].text = f["blurb"]
+		s["w_control"].text = CONTROL_NAMES[s["control"]]
+		s["w_panel"].modulate = Color(1, 1, 1, 0.45) if s["control"] == 2 else Color.WHITE
+		if s["control"] != 2:
+			active += 1
+		if s["control"] == 0:
+			humans += 1
+	diff_btn.text = "Difficulty: " + Data.DIFFICULTY[difficulty]
+	start_btn.disabled = active < 2 or humans < 1
+	warn.text = "" if not start_btn.disabled else "You need at least two lords and one human player."
+
+
+func _start() -> void:
+	var cfg := []
+	for s in slots:
+		if s["control"] == 2:
+			continue
+		cfg.append({
+			"name": s["name"].strip_edges() if s["name"].strip_edges() != "" else "Nameless",
+			"house": s["house"].strip_edges() if s["house"].strip_edges() != "" else "the Wilds",
+			"faction": s["faction"], "ai": s["control"] == 1, "color": s["color"],
+		})
+	Game.new_game(cfg, difficulty)
+	main.start_game()

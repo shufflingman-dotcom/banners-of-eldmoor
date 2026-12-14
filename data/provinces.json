@@ -1,0 +1,2335 @@
+{
+ "width": 2048,
+ "height": 1280,
+ "provinces": [
+  {
+   "id": 0,
+   "name": "Caldarreach",
+   "terrain": "forest",
+   "center": [
+    669,
+    786
+   ],
+   "area": 7525,
+   "coastal": false,
+   "neighbors": [
+    43,
+    82,
+    85,
+    88,
+    93,
+    123
+   ]
+  },
+  {
+   "id": 1,
+   "name": "Ashoford",
+   "terrain": "hills",
+   "center": [
+    1460,
+    475
+   ],
+   "area": 13427,
+   "coastal": false,
+   "neighbors": [
+    11,
+    22,
+    44,
+    49,
+    56,
+    90
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Wynomere",
+   "terrain": "hills",
+   "center": [
+    1919,
+    558
+   ],
+   "area": 8961,
+   "coastal": true,
+   "neighbors": [
+    20,
+    51,
+    66
+   ]
+  },
+  {
+   "id": 3,
+   "name": "Wynenholt",
+   "terrain": "plains",
+   "center": [
+    1186,
+    798
+   ],
+   "area": 9757,
+   "coastal": false,
+   "neighbors": [
+    16,
+    28,
+    47,
+    102,
+    103
+   ]
+  },
+  {
+   "id": 4,
+   "name": "Ulstead",
+   "terrain": "plains",
+   "center": [
+    558,
+    868
+   ],
+   "area": 6703,
+   "coastal": true,
+   "neighbors": [
+    43,
+    70,
+    82
+   ]
+  },
+  {
+   "id": 5,
+   "name": "Toribarrow",
+   "terrain": "hills",
+   "center": [
+    863,
+    225
+   ],
+   "area": 7861,
+   "coastal": false,
+   "neighbors": [
+    19,
+    26,
+    77,
+    100,
+    121
+   ]
+  },
+  {
+   "id": 6,
+   "name": "Quenarfell",
+   "terrain": "forest",
+   "center": [
+    373,
+    724
+   ],
+   "area": 8009,
+   "coastal": true,
+   "neighbors": [
+    92,
+    104,
+    119,
+    125
+   ]
+  },
+  {
+   "id": 7,
+   "name": "Braeocrag",
+   "terrain": "plains",
+   "center": [
+    1546,
+    836
+   ],
+   "area": 16015,
+   "coastal": true,
+   "neighbors": [
+    41,
+    61,
+    83,
+    114
+   ]
+  },
+  {
+   "id": 8,
+   "name": "Zanilstead",
+   "terrain": "plains",
+   "center": [
+    313,
+    167
+   ],
+   "area": 5767,
+   "coastal": true,
+   "neighbors": [
+    35,
+    36,
+    94,
+    97,
+    105
+   ]
+  },
+  {
+   "id": 9,
+   "name": "Quenford",
+   "terrain": "hills",
+   "center": [
+    724,
+    139
+   ],
+   "area": 7815,
+   "coastal": true,
+   "neighbors": [
+    64,
+    77,
+    80,
+    100
+   ]
+  },
+  {
+   "id": 10,
+   "name": "Thornorcrag",
+   "terrain": "forest",
+   "center": [
+    1512,
+    254
+   ],
+   "area": 9988,
+   "coastal": false,
+   "neighbors": [
+    21,
+    49,
+    68,
+    96
+   ]
+  },
+  {
+   "id": 11,
+   "name": "Braeildale",
+   "terrain": "hills",
+   "center": [
+    1422,
+    599
+   ],
+   "area": 12916,
+   "coastal": false,
+   "neighbors": [
+    1,
+    18,
+    41,
+    56,
+    59,
+    90
+   ]
+  },
+  {
+   "id": 12,
+   "name": "Pelmarsh",
+   "terrain": "marsh",
+   "center": [
+    524,
+    213
+   ],
+   "area": 6708,
+   "coastal": true,
+   "neighbors": [
+    40,
+    72,
+    76,
+    79,
+    124
+   ]
+  },
+  {
+   "id": 13,
+   "name": "Ravogate",
+   "terrain": "hills",
+   "center": [
+    760,
+    619
+   ],
+   "area": 7934,
+   "coastal": false,
+   "neighbors": [
+    29,
+    65,
+    71,
+    78,
+    93,
+    116
+   ]
+  },
+  {
+   "id": 14,
+   "name": "Dunenby",
+   "terrain": "forest",
+   "center": [
+    1441,
+    122
+   ],
+   "area": 10686,
+   "coastal": true,
+   "neighbors": [
+    21,
+    96,
+    99,
+    107
+   ]
+  },
+  {
+   "id": 15,
+   "name": "Coriridge",
+   "terrain": "hills",
+   "center": [
+    1056,
+    219
+   ],
+   "area": 9199,
+   "coastal": false,
+   "neighbors": [
+    27,
+    39,
+    67,
+    121,
+    126
+   ]
+  },
+  {
+   "id": 16,
+   "name": "Hararby",
+   "terrain": "plains",
+   "center": [
+    1073,
+    821
+   ],
+   "area": 9503,
+   "coastal": true,
+   "neighbors": [
+    3,
+    63,
+    102,
+    103,
+    127
+   ]
+  },
+  {
+   "id": 17,
+   "name": "Lorfold",
+   "terrain": "hills",
+   "center": [
+    978,
+    655
+   ],
+   "area": 10352,
+   "coastal": false,
+   "neighbors": [
+    53,
+    63,
+    65,
+    73,
+    86,
+    115,
+    127
+   ]
+  },
+  {
+   "id": 18,
+   "name": "Ulofold",
+   "terrain": "hills",
+   "center": [
+    1325,
+    629
+   ],
+   "area": 11233,
+   "coastal": false,
+   "neighbors": [
+    11,
+    47,
+    52,
+    59,
+    89,
+    90,
+    98
+   ]
+  },
+  {
+   "id": 19,
+   "name": "Oakarham",
+   "terrain": "plains",
+   "center": [
+    848,
+    308
+   ],
+   "area": 9304,
+   "coastal": false,
+   "neighbors": [
+    5,
+    50,
+    81,
+    91,
+    100,
+    121
+   ]
+  },
+  {
+   "id": 20,
+   "name": "Corereach",
+   "terrain": "forest",
+   "center": [
+    1845,
+    502
+   ],
+   "area": 9878,
+   "coastal": true,
+   "neighbors": [
+    2,
+    25,
+    66,
+    87
+   ]
+  },
+  {
+   "id": 21,
+   "name": "Thornildale",
+   "terrain": "forest",
+   "center": [
+    1530,
+    174
+   ],
+   "area": 9554,
+   "coastal": true,
+   "neighbors": [
+    10,
+    14,
+    68,
+    96
+   ]
+  },
+  {
+   "id": 22,
+   "name": "Hararburn",
+   "terrain": "plains",
+   "center": [
+    1560,
+    436
+   ],
+   "area": 12276,
+   "coastal": false,
+   "neighbors": [
+    1,
+    49,
+    56,
+    57,
+    68,
+    75
+   ]
+  },
+  {
+   "id": 23,
+   "name": "Ardefold",
+   "terrain": "plains",
+   "center": [
+    169,
+    326
+   ],
+   "area": 6586,
+   "coastal": true,
+   "neighbors": [
+    24,
+    55,
+    60
+   ]
+  },
+  {
+   "id": 24,
+   "name": "Lorilfold",
+   "terrain": "plains",
+   "center": [
+    242,
+    414
+   ],
+   "area": 7796,
+   "coastal": true,
+   "neighbors": [
+    23,
+    60,
+    101,
+    110
+   ]
+  },
+  {
+   "id": 25,
+   "name": "Norimere",
+   "terrain": "forest",
+   "center": [
+    1761,
+    512
+   ],
+   "area": 9390,
+   "coastal": true,
+   "neighbors": [
+    20,
+    57
+   ]
+  },
+  {
+   "id": 26,
+   "name": "Harifold",
+   "terrain": "mountains",
+   "center": [
+    935,
+    151
+   ],
+   "area": 8699,
+   "coastal": true,
+   "neighbors": [
+    5,
+    77,
+    121,
+    126
+   ]
+  },
+  {
+   "id": 27,
+   "name": "Fenburn",
+   "terrain": "forest",
+   "center": [
+    1171,
+    248
+   ],
+   "area": 11866,
+   "coastal": false,
+   "neighbors": [
+    15,
+    30,
+    39,
+    67,
+    95,
+    118,
+    120
+   ]
+  },
+  {
+   "id": 28,
+   "name": "Valigate",
+   "terrain": "forest",
+   "center": [
+    1303,
+    852
+   ],
+   "area": 14123,
+   "coastal": true,
+   "neighbors": [
+    3,
+    47,
+    59,
+    61,
+    83,
+    102
+   ]
+  },
+  {
+   "id": 29,
+   "name": "Beligate",
+   "terrain": "mountains",
+   "center": [
+    697,
+    530
+   ],
+   "area": 8906,
+   "coastal": false,
+   "neighbors": [
+    13,
+    45,
+    69,
+    71,
+    78,
+    84,
+    108
+   ]
+  },
+  {
+   "id": 30,
+   "name": "Wynewick",
+   "terrain": "hills",
+   "center": [
+    1128,
+    364
+   ],
+   "area": 10530,
+   "coastal": false,
+   "neighbors": [
+    27,
+    34,
+    39,
+    58,
+    95,
+    106
+   ]
+  },
+  {
+   "id": 31,
+   "name": "Eldilham",
+   "terrain": "mountains",
+   "center": [
+    513,
+    690
+   ],
+   "area": 7209,
+   "coastal": false,
+   "neighbors": [
+    37,
+    43,
+    48,
+    92,
+    104,
+    123
+   ]
+  },
+  {
+   "id": 32,
+   "name": "Oakfell",
+   "terrain": "mountains",
+   "center": [
+    412,
+    336
+   ],
+   "area": 7644,
+   "coastal": false,
+   "neighbors": [
+    36,
+    38,
+    54,
+    72,
+    79,
+    110,
+    112
+   ]
+  },
+  {
+   "id": 33,
+   "name": "Woldwood",
+   "terrain": "plains",
+   "center": [
+    474,
+    481
+   ],
+   "area": 8180,
+   "coastal": false,
+   "neighbors": [
+    37,
+    38,
+    46,
+    69,
+    112
+   ]
+  },
+  {
+   "id": 34,
+   "name": "Zanarvale",
+   "terrain": "forest",
+   "center": [
+    1128,
+    461
+   ],
+   "area": 9731,
+   "coastal": false,
+   "neighbors": [
+    30,
+    58,
+    106,
+    113,
+    115
+   ]
+  },
+  {
+   "id": 35,
+   "name": "Morilreach",
+   "terrain": "plains",
+   "center": [
+    376,
+    126
+   ],
+   "area": 4092,
+   "coastal": true,
+   "neighbors": [
+    8,
+    94,
+    124
+   ]
+  },
+  {
+   "id": 36,
+   "name": "Woldegate",
+   "terrain": "marsh",
+   "center": [
+    380,
+    244
+   ],
+   "area": 5585,
+   "coastal": false,
+   "neighbors": [
+    8,
+    32,
+    54,
+    79,
+    94,
+    105
+   ]
+  },
+  {
+   "id": 37,
+   "name": "Ulilburn",
+   "terrain": "plains",
+   "center": [
+    488,
+    580
+   ],
+   "area": 9199,
+   "coastal": false,
+   "neighbors": [
+    31,
+    33,
+    46,
+    48,
+    69,
+    104
+   ]
+  },
+  {
+   "id": 38,
+   "name": "Dunewick",
+   "terrain": "hills",
+   "center": [
+    509,
+    397
+   ],
+   "area": 8962,
+   "coastal": false,
+   "neighbors": [
+    32,
+    33,
+    69,
+    72,
+    76,
+    111,
+    112
+   ]
+  },
+  {
+   "id": 39,
+   "name": "Braeordale",
+   "terrain": "mountains",
+   "center": [
+    1055,
+    311
+   ],
+   "area": 9860,
+   "coastal": false,
+   "neighbors": [
+    15,
+    27,
+    30,
+    81,
+    106,
+    121
+   ]
+  },
+  {
+   "id": 40,
+   "name": "Oakarreach",
+   "terrain": "marsh",
+   "center": [
+    600,
+    222
+   ],
+   "area": 7498,
+   "coastal": true,
+   "neighbors": [
+    12,
+    76,
+    80,
+    122
+   ]
+  },
+  {
+   "id": 41,
+   "name": "Morhaven",
+   "terrain": "plains",
+   "center": [
+    1501,
+    718
+   ],
+   "area": 14639,
+   "coastal": false,
+   "neighbors": [
+    7,
+    11,
+    56,
+    59,
+    83,
+    114
+   ]
+  },
+  {
+   "id": 42,
+   "name": "Dunshaw",
+   "terrain": "plains",
+   "center": [
+    319,
+    593
+   ],
+   "area": 9313,
+   "coastal": true,
+   "neighbors": [
+    46,
+    101,
+    104,
+    119
+   ]
+  },
+  {
+   "id": 43,
+   "name": "Norefold",
+   "terrain": "hills",
+   "center": [
+    566,
+    794
+   ],
+   "area": 8522,
+   "coastal": false,
+   "neighbors": [
+    0,
+    4,
+    31,
+    70,
+    82,
+    92,
+    123,
+    125
+   ]
+  },
+  {
+   "id": 44,
+   "name": "Drumorhaven",
+   "terrain": "hills",
+   "center": [
+    1355,
+    365
+   ],
+   "area": 13978,
+   "coastal": false,
+   "neighbors": [
+    1,
+    49,
+    58,
+    90,
+    95,
+    96,
+    120
+   ]
+  },
+  {
+   "id": 45,
+   "name": "Braefell",
+   "terrain": "forest",
+   "center": [
+    778,
+    462
+   ],
+   "area": 8823,
+   "coastal": false,
+   "neighbors": [
+    29,
+    50,
+    71,
+    74,
+    84,
+    91
+   ]
+  },
+  {
+   "id": 46,
+   "name": "Pelemoor",
+   "terrain": "plains",
+   "center": [
+    391,
+    533
+   ],
+   "area": 9683,
+   "coastal": false,
+   "neighbors": [
+    33,
+    37,
+    42,
+    101,
+    104,
+    112
+   ]
+  },
+  {
+   "id": 47,
+   "name": "Harimarsh",
+   "terrain": "plains",
+   "center": [
+    1270,
+    735
+   ],
+   "area": 11506,
+   "coastal": false,
+   "neighbors": [
+    3,
+    18,
+    28,
+    52,
+    59,
+    103
+   ]
+  },
+  {
+   "id": 48,
+   "name": "Woldafell",
+   "terrain": "hills",
+   "center": [
+    566,
+    625
+   ],
+   "area": 7388,
+   "coastal": false,
+   "neighbors": [
+    31,
+    37,
+    69,
+    78,
+    108,
+    123
+   ]
+  },
+  {
+   "id": 49,
+   "name": "Valmark",
+   "terrain": "plains",
+   "center": [
+    1473,
+    355
+   ],
+   "area": 12178,
+   "coastal": false,
+   "neighbors": [
+    1,
+    10,
+    22,
+    44,
+    68,
+    96
+   ]
+  },
+  {
+   "id": 50,
+   "name": "Falarwick",
+   "terrain": "plains",
+   "center": [
+    852,
+    397
+   ],
+   "area": 9012,
+   "coastal": false,
+   "neighbors": [
+    19,
+    45,
+    74,
+    81,
+    91,
+    117
+   ]
+  },
+  {
+   "id": 51,
+   "name": "Lorarmark",
+   "terrain": "mountains",
+   "center": [
+    2005,
+    551
+   ],
+   "area": 7163,
+   "coastal": true,
+   "neighbors": [
+    2,
+    66
+   ]
+  },
+  {
+   "id": 52,
+   "name": "Ostarreach",
+   "terrain": "hills",
+   "center": [
+    1193,
+    653
+   ],
+   "area": 8058,
+   "coastal": false,
+   "neighbors": [
+    18,
+    47,
+    86,
+    98,
+    103,
+    113
+   ]
+  },
+  {
+   "id": 53,
+   "name": "Dunilby",
+   "terrain": "mountains",
+   "center": [
+    957,
+    545
+   ],
+   "area": 9524,
+   "coastal": false,
+   "neighbors": [
+    17,
+    65,
+    74,
+    106,
+    115,
+    117
+   ]
+  },
+  {
+   "id": 54,
+   "name": "Zanastead",
+   "terrain": "hills",
+   "center": [
+    337,
+    306
+   ],
+   "area": 5813,
+   "coastal": false,
+   "neighbors": [
+    32,
+    36,
+    60,
+    105,
+    110
+   ]
+  },
+  {
+   "id": 55,
+   "name": "Falilvale",
+   "terrain": "plains",
+   "center": [
+    192,
+    260
+   ],
+   "area": 5850,
+   "coastal": true,
+   "neighbors": [
+    23,
+    60,
+    97,
+    105
+   ]
+  },
+  {
+   "id": 56,
+   "name": "Quenoby",
+   "terrain": "plains",
+   "center": [
+    1525,
+    597
+   ],
+   "area": 13065,
+   "coastal": false,
+   "neighbors": [
+    1,
+    11,
+    22,
+    41,
+    75,
+    114
+   ]
+  },
+  {
+   "id": 57,
+   "name": "Valafold",
+   "terrain": "forest",
+   "center": [
+    1658,
+    458
+   ],
+   "area": 10779,
+   "coastal": true,
+   "neighbors": [
+    22,
+    25,
+    68,
+    75
+   ]
+  },
+  {
+   "id": 58,
+   "name": "Harovale",
+   "terrain": "hills",
+   "center": [
+    1238,
+    431
+   ],
+   "area": 11476,
+   "coastal": false,
+   "neighbors": [
+    30,
+    34,
+    44,
+    89,
+    90,
+    95,
+    113
+   ]
+  },
+  {
+   "id": 59,
+   "name": "Halhaven",
+   "terrain": "plains",
+   "center": [
+    1381,
+    728
+   ],
+   "area": 12729,
+   "coastal": false,
+   "neighbors": [
+    11,
+    18,
+    28,
+    41,
+    47,
+    83
+   ]
+  },
+  {
+   "id": 60,
+   "name": "Zaneham",
+   "terrain": "hills",
+   "center": [
+    256,
+    321
+   ],
+   "area": 7025,
+   "coastal": false,
+   "neighbors": [
+    23,
+    24,
+    54,
+    55,
+    105,
+    110
+   ]
+  },
+  {
+   "id": 61,
+   "name": "Calilby",
+   "terrain": "forest",
+   "center": [
+    1407,
+    941
+   ],
+   "area": 16767,
+   "coastal": true,
+   "neighbors": [
+    7,
+    28,
+    83
+   ]
+  },
+  {
+   "id": 62,
+   "name": "Ostarridge",
+   "terrain": "plains",
+   "center": [
+    792,
+    872
+   ],
+   "area": 8595,
+   "coastal": true,
+   "neighbors": [
+    82,
+    88,
+    109
+   ]
+  },
+  {
+   "id": 63,
+   "name": "Oakoridge",
+   "terrain": "plains",
+   "center": [
+    1056,
+    729
+   ],
+   "area": 8560,
+   "coastal": false,
+   "neighbors": [
+    16,
+    17,
+    86,
+    103,
+    127
+   ]
+  },
+  {
+   "id": 64,
+   "name": "Moroholt",
+   "terrain": "hills",
+   "center": [
+    788,
+    111
+   ],
+   "area": 5060,
+   "coastal": true,
+   "neighbors": [
+    9,
+    77
+   ]
+  },
+  {
+   "id": 65,
+   "name": "Oakham",
+   "terrain": "hills",
+   "center": [
+    879,
+    616
+   ],
+   "area": 9655,
+   "coastal": false,
+   "neighbors": [
+    13,
+    17,
+    53,
+    71,
+    73,
+    74,
+    116
+   ]
+  },
+  {
+   "id": 66,
+   "name": "Corowick",
+   "terrain": "mountains",
+   "center": [
+    1989,
+    470
+   ],
+   "area": 9371,
+   "coastal": true,
+   "neighbors": [
+    2,
+    20,
+    51,
+    87
+   ]
+  },
+  {
+   "id": 67,
+   "name": "Calmoor",
+   "terrain": "forest",
+   "center": [
+    1140,
+    153
+   ],
+   "area": 9911,
+   "coastal": true,
+   "neighbors": [
+    15,
+    27,
+    118,
+    126
+   ]
+  },
+  {
+   "id": 68,
+   "name": "Zanarstead",
+   "terrain": "hills",
+   "center": [
+    1590,
+    321
+   ],
+   "area": 11756,
+   "coastal": true,
+   "neighbors": [
+    10,
+    21,
+    22,
+    49,
+    57
+   ]
+  },
+  {
+   "id": 69,
+   "name": "Peliridge",
+   "terrain": "plains",
+   "center": [
+    567,
+    501
+   ],
+   "area": 9493,
+   "coastal": false,
+   "neighbors": [
+    29,
+    33,
+    37,
+    38,
+    48,
+    84,
+    108,
+    111
+   ]
+  },
+  {
+   "id": 70,
+   "name": "Harilfell",
+   "terrain": "plains",
+   "center": [
+    479,
+    865
+   ],
+   "area": 7004,
+   "coastal": true,
+   "neighbors": [
+    4,
+    43,
+    125
+   ]
+  },
+  {
+   "id": 71,
+   "name": "Quenarby",
+   "terrain": "hills",
+   "center": [
+    803,
+    553
+   ],
+   "area": 7949,
+   "coastal": false,
+   "neighbors": [
+    13,
+    29,
+    45,
+    65,
+    74
+   ]
+  },
+  {
+   "id": 72,
+   "name": "Calargate",
+   "terrain": "hills",
+   "center": [
+    490,
+    309
+   ],
+   "area": 7048,
+   "coastal": false,
+   "neighbors": [
+    12,
+    32,
+    38,
+    76,
+    79
+   ]
+  },
+  {
+   "id": 73,
+   "name": "Yrorgate",
+   "terrain": "plains",
+   "center": [
+    901,
+    722
+   ],
+   "area": 8571,
+   "coastal": false,
+   "neighbors": [
+    17,
+    65,
+    109,
+    116,
+    127
+   ]
+  },
+  {
+   "id": 74,
+   "name": "Ostishaw",
+   "terrain": "hills",
+   "center": [
+    875,
+    500
+   ],
+   "area": 8566,
+   "coastal": false,
+   "neighbors": [
+    45,
+    50,
+    53,
+    65,
+    71,
+    117
+   ]
+  },
+  {
+   "id": 75,
+   "name": "Calcrag",
+   "terrain": "forest",
+   "center": [
+    1609,
+    554
+   ],
+   "area": 12009,
+   "coastal": true,
+   "neighbors": [
+    22,
+    56,
+    57,
+    114
+   ]
+  },
+  {
+   "id": 76,
+   "name": "Fenorford",
+   "terrain": "marsh",
+   "center": [
+    576,
+    315
+   ],
+   "area": 8402,
+   "coastal": false,
+   "neighbors": [
+    12,
+    38,
+    40,
+    72,
+    111,
+    122
+   ]
+  },
+  {
+   "id": 77,
+   "name": "Brynreach",
+   "terrain": "mountains",
+   "center": [
+    841,
+    148
+   ],
+   "area": 7524,
+   "coastal": true,
+   "neighbors": [
+    5,
+    9,
+    26,
+    64,
+    100
+   ]
+  },
+  {
+   "id": 78,
+   "name": "Mororfold",
+   "terrain": "mountains",
+   "center": [
+    670,
+    630
+   ],
+   "area": 7248,
+   "coastal": false,
+   "neighbors": [
+    13,
+    29,
+    48,
+    85,
+    93,
+    108,
+    123
+   ]
+  },
+  {
+   "id": 79,
+   "name": "Woldorfell",
+   "terrain": "marsh",
+   "center": [
+    455,
+    237
+   ],
+   "area": 6028,
+   "coastal": false,
+   "neighbors": [
+    12,
+    32,
+    36,
+    72,
+    94,
+    124
+   ]
+  },
+  {
+   "id": 80,
+   "name": "Dunenreach",
+   "terrain": "marsh",
+   "center": [
+    670,
+    200
+   ],
+   "area": 8029,
+   "coastal": true,
+   "neighbors": [
+    9,
+    40,
+    100,
+    122
+   ]
+  },
+  {
+   "id": 81,
+   "name": "Ravcrag",
+   "terrain": "mountains",
+   "center": [
+    958,
+    342
+   ],
+   "area": 9841,
+   "coastal": false,
+   "neighbors": [
+    19,
+    39,
+    50,
+    106,
+    117,
+    121
+   ]
+  },
+  {
+   "id": 82,
+   "name": "Lorilhaven",
+   "terrain": "plains",
+   "center": [
+    681,
+    858
+   ],
+   "area": 8337,
+   "coastal": true,
+   "neighbors": [
+    0,
+    4,
+    43,
+    62,
+    88
+   ]
+  },
+  {
+   "id": 83,
+   "name": "Brynfell",
+   "terrain": "plains",
+   "center": [
+    1426,
+    831
+   ],
+   "area": 13158,
+   "coastal": false,
+   "neighbors": [
+    7,
+    28,
+    41,
+    59,
+    61
+   ]
+  },
+  {
+   "id": 84,
+   "name": "Zanoholt",
+   "terrain": "forest",
+   "center": [
+    685,
+    438
+   ],
+   "area": 8920,
+   "coastal": false,
+   "neighbors": [
+    29,
+    45,
+    69,
+    91,
+    111,
+    122
+   ]
+  },
+  {
+   "id": 85,
+   "name": "Thornedale",
+   "terrain": "hills",
+   "center": [
+    663,
+    709
+   ],
+   "area": 5443,
+   "coastal": false,
+   "neighbors": [
+    0,
+    78,
+    93,
+    123
+   ]
+  },
+  {
+   "id": 86,
+   "name": "Wynaford",
+   "terrain": "hills",
+   "center": [
+    1083,
+    635
+   ],
+   "area": 9313,
+   "coastal": false,
+   "neighbors": [
+    17,
+    52,
+    63,
+    103,
+    113,
+    115
+   ]
+  },
+  {
+   "id": 87,
+   "name": "Glenidale",
+   "terrain": "hills",
+   "center": [
+    1906,
+    408
+   ],
+   "area": 9467,
+   "coastal": true,
+   "neighbors": [
+    20,
+    66
+   ]
+  },
+  {
+   "id": 88,
+   "name": "Ardogate",
+   "terrain": "plains",
+   "center": [
+    775,
+    786
+   ],
+   "area": 8585,
+   "coastal": false,
+   "neighbors": [
+    0,
+    62,
+    82,
+    93,
+    109,
+    116
+   ]
+  },
+  {
+   "id": 89,
+   "name": "Braeahaven",
+   "terrain": "mountains",
+   "center": [
+    1265,
+    523
+   ],
+   "area": 9308,
+   "coastal": false,
+   "neighbors": [
+    18,
+    58,
+    90,
+    98,
+    113
+   ]
+  },
+  {
+   "id": 90,
+   "name": "Marilcrag",
+   "terrain": "mountains",
+   "center": [
+    1354,
+    487
+   ],
+   "area": 12510,
+   "coastal": false,
+   "neighbors": [
+    1,
+    11,
+    18,
+    44,
+    58,
+    89
+   ]
+  },
+  {
+   "id": 91,
+   "name": "Tormarsh",
+   "terrain": "plains",
+   "center": [
+    751,
+    356
+   ],
+   "area": 9937,
+   "coastal": false,
+   "neighbors": [
+    19,
+    45,
+    50,
+    84,
+    100,
+    122
+   ]
+  },
+  {
+   "id": 92,
+   "name": "Beliridge",
+   "terrain": "forest",
+   "center": [
+    470,
+    744
+   ],
+   "area": 7124,
+   "coastal": false,
+   "neighbors": [
+    6,
+    31,
+    43,
+    104,
+    125
+   ]
+  },
+  {
+   "id": 93,
+   "name": "Ulamoor",
+   "terrain": "plains",
+   "center": [
+    736,
+    706
+   ],
+   "area": 6728,
+   "coastal": false,
+   "neighbors": [
+    0,
+    13,
+    78,
+    85,
+    88,
+    116
+   ]
+  },
+  {
+   "id": 94,
+   "name": "Woldstead",
+   "terrain": "plains",
+   "center": [
+    394,
+    181
+   ],
+   "area": 4423,
+   "coastal": false,
+   "neighbors": [
+    8,
+    35,
+    36,
+    79,
+    124
+   ]
+  },
+  {
+   "id": 95,
+   "name": "Glenenby",
+   "terrain": "plains",
+   "center": [
+    1236,
+    336
+   ],
+   "area": 10692,
+   "coastal": false,
+   "neighbors": [
+    27,
+    30,
+    44,
+    58,
+    120
+   ]
+  },
+  {
+   "id": 96,
+   "name": "Stoweby",
+   "terrain": "forest",
+   "center": [
+    1406,
+    252
+   ],
+   "area": 11802,
+   "coastal": false,
+   "neighbors": [
+    10,
+    14,
+    21,
+    44,
+    49,
+    99,
+    120
+   ]
+  },
+  {
+   "id": 97,
+   "name": "Marbarrow",
+   "terrain": "plains",
+   "center": [
+    242,
+    207
+   ],
+   "area": 4948,
+   "coastal": true,
+   "neighbors": [
+    8,
+    55,
+    105
+   ]
+  },
+  {
+   "id": 98,
+   "name": "Falihaven",
+   "terrain": "mountains",
+   "center": [
+    1237,
+    597
+   ],
+   "area": 7052,
+   "coastal": false,
+   "neighbors": [
+    18,
+    52,
+    89,
+    113
+   ]
+  },
+  {
+   "id": 99,
+   "name": "Keloburn",
+   "terrain": "forest",
+   "center": [
+    1348,
+    169
+   ],
+   "area": 9490,
+   "coastal": false,
+   "neighbors": [
+    14,
+    96,
+    107,
+    118,
+    120
+   ]
+  },
+  {
+   "id": 100,
+   "name": "Moragate",
+   "terrain": "plains",
+   "center": [
+    761,
+    242
+   ],
+   "area": 10281,
+   "coastal": false,
+   "neighbors": [
+    5,
+    9,
+    19,
+    77,
+    80,
+    91,
+    122
+   ]
+  },
+  {
+   "id": 101,
+   "name": "Torimere",
+   "terrain": "plains",
+   "center": [
+    281,
+    500
+   ],
+   "area": 11231,
+   "coastal": true,
+   "neighbors": [
+    24,
+    42,
+    46,
+    110,
+    112
+   ]
+  },
+  {
+   "id": 102,
+   "name": "Thornstead",
+   "terrain": "plains",
+   "center": [
+    1163,
+    883
+   ],
+   "area": 9778,
+   "coastal": true,
+   "neighbors": [
+    3,
+    16,
+    28
+   ]
+  },
+  {
+   "id": 103,
+   "name": "Stowfell",
+   "terrain": "plains",
+   "center": [
+    1146,
+    717
+   ],
+   "area": 8036,
+   "coastal": false,
+   "neighbors": [
+    3,
+    16,
+    47,
+    52,
+    63,
+    86
+   ]
+  },
+  {
+   "id": 104,
+   "name": "Eldilreach",
+   "terrain": "forest",
+   "center": [
+    416,
+    644
+   ],
+   "area": 9579,
+   "coastal": false,
+   "neighbors": [
+    6,
+    31,
+    37,
+    42,
+    46,
+    92,
+    119
+   ]
+  },
+  {
+   "id": 105,
+   "name": "Belford",
+   "terrain": "marsh",
+   "center": [
+    297,
+    243
+   ],
+   "area": 5440,
+   "coastal": false,
+   "neighbors": [
+    8,
+    36,
+    54,
+    55,
+    60,
+    97
+   ]
+  },
+  {
+   "id": 106,
+   "name": "Falorvale",
+   "terrain": "mountains",
+   "center": [
+    1030,
+    438
+   ],
+   "area": 10486,
+   "coastal": false,
+   "neighbors": [
+    30,
+    34,
+    39,
+    53,
+    81,
+    115,
+    117
+   ]
+  },
+  {
+   "id": 107,
+   "name": "Dungate",
+   "terrain": "forest",
+   "center": [
+    1351,
+    73
+   ],
+   "area": 9844,
+   "coastal": true,
+   "neighbors": [
+    14,
+    99,
+    118
+   ]
+  },
+  {
+   "id": 108,
+   "name": "Thornarwood",
+   "terrain": "hills",
+   "center": [
+    619,
+    565
+   ],
+   "area": 6905,
+   "coastal": false,
+   "neighbors": [
+    29,
+    48,
+    69,
+    78
+   ]
+  },
+  {
+   "id": 109,
+   "name": "Ithridge",
+   "terrain": "marsh",
+   "center": [
+    873,
+    820
+   ],
+   "area": 9648,
+   "coastal": true,
+   "neighbors": [
+    62,
+    73,
+    88,
+    116,
+    127
+   ]
+  },
+  {
+   "id": 110,
+   "name": "Woldby",
+   "terrain": "marsh",
+   "center": [
+    325,
+    394
+   ],
+   "area": 7954,
+   "coastal": false,
+   "neighbors": [
+    24,
+    32,
+    54,
+    60,
+    101,
+    112
+   ]
+  },
+  {
+   "id": 111,
+   "name": "Lorhaven",
+   "terrain": "plains",
+   "center": [
+    606,
+    410
+   ],
+   "area": 9123,
+   "coastal": false,
+   "neighbors": [
+    38,
+    69,
+    76,
+    84,
+    122
+   ]
+  },
+  {
+   "id": 112,
+   "name": "Drumorreach",
+   "terrain": "hills",
+   "center": [
+    399,
+    431
+   ],
+   "area": 8800,
+   "coastal": false,
+   "neighbors": [
+    32,
+    33,
+    38,
+    46,
+    101,
+    110
+   ]
+  },
+  {
+   "id": 113,
+   "name": "Woldenbarrow",
+   "terrain": "mountains",
+   "center": [
+    1152,
+    549
+   ],
+   "area": 9740,
+   "coastal": false,
+   "neighbors": [
+    34,
+    52,
+    58,
+    86,
+    89,
+    98,
+    115
+   ]
+  },
+  {
+   "id": 114,
+   "name": "Ardegate",
+   "terrain": "forest",
+   "center": [
+    1631,
+    699
+   ],
+   "area": 18271,
+   "coastal": true,
+   "neighbors": [
+    7,
+    41,
+    56,
+    75
+   ]
+  },
+  {
+   "id": 115,
+   "name": "Falagate",
+   "terrain": "mountains",
+   "center": [
+    1047,
+    548
+   ],
+   "area": 9597,
+   "coastal": false,
+   "neighbors": [
+    17,
+    34,
+    53,
+    86,
+    106,
+    113
+   ]
+  },
+  {
+   "id": 116,
+   "name": "Glenridge",
+   "terrain": "plains",
+   "center": [
+    821,
+    698
+   ],
+   "area": 8077,
+   "coastal": false,
+   "neighbors": [
+    13,
+    65,
+    73,
+    88,
+    93,
+    109
+   ]
+  },
+  {
+   "id": 117,
+   "name": "Falenby",
+   "terrain": "mountains",
+   "center": [
+    941,
+    434
+   ],
+   "area": 8456,
+   "coastal": false,
+   "neighbors": [
+    50,
+    53,
+    74,
+    81,
+    106
+   ]
+  },
+  {
+   "id": 118,
+   "name": "Belefell",
+   "terrain": "forest",
+   "center": [
+    1245,
+    130
+   ],
+   "area": 12229,
+   "coastal": true,
+   "neighbors": [
+    27,
+    67,
+    99,
+    107,
+    120
+   ]
+  },
+  {
+   "id": 119,
+   "name": "Pelshaw",
+   "terrain": "forest",
+   "center": [
+    293,
+    678
+   ],
+   "area": 8870,
+   "coastal": true,
+   "neighbors": [
+    6,
+    42,
+    104
+   ]
+  },
+  {
+   "id": 120,
+   "name": "Lorehaven",
+   "terrain": "plains",
+   "center": [
+    1288,
+    249
+   ],
+   "area": 11531,
+   "coastal": false,
+   "neighbors": [
+    27,
+    44,
+    95,
+    96,
+    99,
+    118
+   ]
+  },
+  {
+   "id": 121,
+   "name": "Wynenstead",
+   "terrain": "mountains",
+   "center": [
+    957,
+    247
+   ],
+   "area": 9390,
+   "coastal": false,
+   "neighbors": [
+    5,
+    15,
+    19,
+    26,
+    39,
+    81,
+    126
+   ]
+  },
+  {
+   "id": 122,
+   "name": "Yroburn",
+   "terrain": "plains",
+   "center": [
+    669,
+    310
+   ],
+   "area": 9893,
+   "coastal": false,
+   "neighbors": [
+    40,
+    76,
+    80,
+    84,
+    91,
+    100,
+    111
+   ]
+  },
+  {
+   "id": 123,
+   "name": "Valilford",
+   "terrain": "mountains",
+   "center": [
+    594,
+    713
+   ],
+   "area": 6706,
+   "coastal": false,
+   "neighbors": [
+    0,
+    31,
+    43,
+    48,
+    78,
+    85
+   ]
+  },
+  {
+   "id": 124,
+   "name": "Morofell",
+   "terrain": "plains",
+   "center": [
+    454,
+    146
+   ],
+   "area": 5727,
+   "coastal": true,
+   "neighbors": [
+    12,
+    35,
+    79,
+    94
+   ]
+  },
+  {
+   "id": 125,
+   "name": "Corarcrag",
+   "terrain": "forest",
+   "center": [
+    431,
+    804
+   ],
+   "area": 6750,
+   "coastal": true,
+   "neighbors": [
+    6,
+    43,
+    70,
+    92
+   ]
+  },
+  {
+   "id": 126,
+   "name": "Raveburn",
+   "terrain": "forest",
+   "center": [
+    1032,
+    135
+   ],
+   "area": 8525,
+   "coastal": true,
+   "neighbors": [
+    15,
+    26,
+    67,
+    121
+   ]
+  },
+  {
+   "id": 127,
+   "name": "Garorby",
+   "terrain": "plains",
+   "center": [
+    975,
+    778
+   ],
+   "area": 9308,
+   "coastal": true,
+   "neighbors": [
+    16,
+    17,
+    63,
+    73,
+    109
+   ]
+  }
+ ],
+ "sea_lanes": []
+}

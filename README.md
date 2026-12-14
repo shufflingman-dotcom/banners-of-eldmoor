@@ -1,0 +1,55 @@
+# Banners of Eldmoor
+
+An original fantasy conquest strategy game for Godot 4 (built and tested on 4.3; opens in newer 4.x).
+Raise armies, sell your harvest, build castles, and conquer the 128 provinces of Eldmoor.
+
+## Run it
+1. Install Godot 4.3 or newer (standard build, not .NET): https://godotengine.org/download
+2. Open Godot, click **Import**, choose this folder's `project.godot`.
+3. Press **F5** (Play).
+
+## How to play
+- **Setup:** up to 6 lords. Each slot can be Human, Computer or Off, and picks a race:
+  Men of the West, High Elves, Dark Elves, Goblin Hordes or Barbarian Clans. Each race has 5 unique units
+  and its own strengths (see `scripts/data.gd`). Several humans = hot-seat on one device.
+- **Map:** drag to pan, mouse wheel / pinch to zoom, tap a province to select it.
+- **Your province card:** Sell (food, wood, stone, iron for gold), Hire (troops cost gold, some need iron,
+  and they come from the population), Build (Palisade → Keep → Citadel), March (tap a glowing neighbour
+  to move or attack; each army marches once per season).
+- **Seasons:** each lord's turn is a season. Harvests are big in autumn and poor in winter. Every soldier eats;
+  if your granaries run dry, troops desert.
+- **Battles:** ranged units shoot first, then melee. Spears beat cavalry, cavalry beats archers, castles and
+  rough terrain help defenders. You can fight round by round, auto-fight, or retreat.
+- **Win:** destroy every rival, or rule two thirds of the realm (85 provinces).
+
+## Project layout
+```
+scenes/main.tscn          entry scene (everything else is built in code)
+scripts/game.gd           autoload "Game": state, rules, turns, save/load
+scripts/data.gd           ALL balance data: races, units, terrain, castles, prices
+scripts/battle.gd         round-by-round battle resolver
+scripts/ai.gd             computer lords
+scripts/map/              map view (pan/zoom/tap) and overlay (castles, banners, counts)
+scripts/ui/               title, setup, HUD, battle screen, widgets, theme
+shaders/map.gdshader      owner tint, borders and highlights from the province id map
+assets/map/               terrain.png + province_ids.png (generated)
+data/provinces.json       province names, terrain, neighbours (generated)
+tools/mapgen/gen.py       regenerates the map (python3 + numpy, scipy, pillow)
+tests/sim.gd              headless smoke test: godot --headless -s res://tests/sim.gd
+```
+
+## Play in a browser
+Every push to `main` runs `.github/workflows/web.yml`, which smoke-tests the game, exports the **Web** preset and
+publishes it to GitHub Pages (Settings → Pages → Source: GitHub Actions). It runs in desktop browsers and Safari on
+iPhone; on iPhone use Share → Add to Home Screen for a full-screen, app-like version.
+
+## Exporting
+- **Steam (Windows/macOS/Linux):** Project → Export uses the presets in `export_presets.cfg`. Install export
+  templates first (Editor → Manage Export Templates). Steam integration (achievements, overlay) can be added
+  later with the GodotSteam plugin.
+- **iPhone:** needs a Mac with Xcode and an Apple Developer account. Fill in your Team ID and a real bundle id
+  in the iOS preset, export, then build/sign in Xcode. The UI is touch-first, landscape, and uses the Mobile renderer.
+
+## Art and audio
+Everything is placeholder: the map is procedurally generated and banners/castles are drawn in code, so they
+can be swapped for real art later without changing the rules.

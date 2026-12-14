@@ -1,0 +1,498 @@
+class_name GameScreen
+extends Control
+## In-game HUD: lord sidebar, province card, and all the menus.
+
+var main
+var map_view: MapView
+
+var sidebar: PanelContainer
+var lord_banner: Banner
+var lord_name: Label
+var lord_faction: Label
+var gold_lbl: Label
+var season_lbl: Label
+var realm_lbl: Label
+var card: PanelContainer
+var card_box: VBoxContainer
+var mode_bar: PanelContainer
+var mode_lbl: Label
+var modal_layer: Control
+
+var selected := -1
+var move_mode := false
+var _dirty := true
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_build_sidebar()
+	_build_card()
+	_build_mode_bar()
+	modal_layer = Control.new()
+	modal_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(modal_layer)
+	map_view.province_tapped.connect(_on_tap)
+	Game.state_changed.connect(func(): _dirty = true)
+	_begin_human_turn(true)
+
+
+func _process(_d: float) -> void:
+	if _dirty:
+		_dirty = false
+		_refresh()
+
+
+# ------------------------------------------------------------ layout
+
+func _build_sidebar() -> void:
+	sidebar = PanelContainer.new()
+	sidebar.anchor_bottom = 1.0
+	sidebar.offset_right = 230
+	sidebar.offset_left = 0
+	sidebar.offset_top = 0
+	sidebar.offset_bottom = 0
+	add_child(sidebar)
+	var v := VBoxContainer.new()
+	sidebar.add_child(v)
+	lord_banner = Banner.new(Color.RED, "cross", 60)
+	lord_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(lord_banner)
+	lord_name = UIKit.label("", 20, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	lord_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(lord_name)
+	lord_faction = UIKit.label("", 15, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(lord_faction)
+	gold_lbl = UIKit.label("", 24, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(gold_lbl)
+	season_lbl = UIKit.label("", 16, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(season_lbl)
+	realm_lbl = UIKit.label("", 15, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(realm_lbl)
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(fill)
+	v.add_child(UIKit.button("My Castle", _go_capital))
+	v.add_child(UIKit.button("Realm", _show_realm))
+	v.add_child(UIKit.button("Menu", _show_menu))
+	var end := UIKit.button("End Turn", _end_turn, 0, 64)
+	end.add_theme_color_override("font_color", UIKit.ACCENT)
+	v.add_child(end)
+
+
+func _build_card() -> void:
+	card = PanelContainer.new()
+	card.anchor_left = 1.0
+	card.anchor_right = 1.0
+	card.anchor_top = 1.0
+	card.anchor_bottom = 1.0
+	card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	card.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	card.offset_right = -10
+	card.offset_bottom = -10
+	card.custom_minimum_size = Vector2(380, 0)
+	add_child(card)
+	card_box = VBoxContainer.new()
+	card.add_child(card_box)
+	card.visible = false
+
+
+func _build_mode_bar() -> void:
+	mode_bar = PanelContainer.new()
+	mode_bar.anchor_left = 0.5
+	mode_bar.anchor_right = 0.5
+	mode_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	mode_bar.offset_top = 10
+	add_child(mode_bar)
+	var h := HBoxContainer.new()
+	mode_bar.add_child(h)
+	mode_lbl = UIKit.label("Tap a glowing province to march there", 20)
+	h.add_child(mode_lbl)
+	h.add_child(UIKit.button("Cancel", _cancel_move, 120, 48))
+	mode_bar.visible = false
+
+
+# ------------------------------------------------------------ refresh
+
+func _me() -> Dictionary:
+	return Game.lords[Game.current]
+
+
+func _refresh() -> void:
+	var l := _me()
+	lord_banner.color = l["color"]
+	lord_banner.emblem = Data.faction(l["faction"])["emblem"]
+	lord_name.text = "%s of %s" % [l["name"], l["house"]]
+	lord_faction.text = Data.faction(l["faction"])["name"]
+	gold_lbl.text = "%d gold" % l["gold"]
+	season_lbl.text = Game.season_name()
+	realm_lbl.text = "%d provinces · %d men" % [Game.province_count(l["id"]), Game.lord_men(l["id"])]
+	map_view.selected = selected
+	map_view.targets = _move_targets() if move_mode else []
+	map_view.refresh()
+	_fill_card()
+
+
+func _fill_card() -> void:
+	for c in card_box.get_children():
+		c.queue_free()
+	if selected < 0:
+		card.visible = false
+		return
+	card.visible = true
+	var p: Dictionary = Game.provinces[selected]
+	var mine: bool = p["owner"] == Game.current
+	var head := HBoxContainer.new()
+	card_box.add_child(head)
+	var oc: Color = Game.lords[p["owner"]]["color"] if p["owner"] >= 0 else Color(0.55, 0.5, 0.45)
+	var em: String = Data.faction(Game.lords[p["owner"]]["faction"])["emblem"] if p["owner"] >= 0 else "none"
+	head.add_child(Banner.new(oc, em, 36))
+	var hv := VBoxContainer.new()
+	hv.add_theme_constant_override("separation", 0)
+	head.add_child(hv)
+	hv.add_child(UIKit.label(p["name"], 24, UIKit.ACCENT))
+	hv.add_child(UIKit.label(Game.owner_name(p["owner"]), 15, UIKit.WOOD))
+	var x := Control.new()
+	x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(x)
+	head.add_child(UIKit.button("X", _deselect, 48, 44))
+	card_box.add_child(UIKit.label("%s · %d people · %s" % [Data.TERRAIN[p["terrain"]]["name"], p["pop"], "No castle" if p["castle"] == 0 else Data.CASTLES[p["castle"]]["name"]], 16))
+	if mine:
+		card_box.add_child(UIKit.label("Food %d · Wood %d · Stone %d · Iron %d" % [p["food"], p["wood"], p["stone"], p["iron"]], 16))
+	var army: Dictionary = p["army"]
+	if Battle.total(army) == 0:
+		card_box.add_child(UIKit.label("No soldiers here." if p["owner"] >= 0 else "Unguarded.", 16, UIKit.WOOD))
+	else:
+		var lines := []
+		for k in army:
+			lines.append("%s %d" % [Data.unit_any(k)["name"], army[k]])
+		var al := UIKit.label(", ".join(lines), 16)
+		al.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		al.custom_minimum_size = Vector2(340, 0)
+		card_box.add_child(al)
+		if mine and p["moved"]:
+			card_box.add_child(UIKit.label("These troops have marched this season.", 14, UIKit.WOOD))
+	if mine:
+		var row := HBoxContainer.new()
+		card_box.add_child(row)
+		row.add_child(UIKit.button("Sell", _show_sell, 80))
+		row.add_child(UIKit.button("Hire", _show_hire, 80))
+		row.add_child(UIKit.button("Build", _show_build, 80))
+		var mv := UIKit.button("March", _start_move, 90)
+		mv.disabled = p["moved"] or Battle.total(army) == 0
+		row.add_child(mv)
+
+
+# ------------------------------------------------------------ map interaction
+
+func _on_tap(id: int) -> void:
+	if move_mode:
+		if id in _move_targets():
+			_show_move_dialog(id)
+		elif id == selected:
+			_cancel_move()
+		return
+	selected = id
+	_dirty = true
+
+
+func _deselect() -> void:
+	selected = -1
+	_cancel_move()
+	_dirty = true
+
+
+func _move_targets() -> Array:
+	if selected < 0:
+		return []
+	return Game.provinces[selected]["neighbors"]
+
+
+func _start_move() -> void:
+	move_mode = true
+	mode_bar.visible = true
+	card.visible = false
+	_dirty = true
+
+
+func _cancel_move() -> void:
+	move_mode = false
+	mode_bar.visible = false
+	_dirty = true
+
+
+func _go_capital() -> void:
+	var cap: int = _me()["capital"]
+	selected = cap
+	map_view.focus_on(cap)
+	_dirty = true
+
+
+# ------------------------------------------------------------ dialogs
+
+func _modal(title: String, width := 560) -> Array:
+	map_view.input_enabled = false
+	var m := UIKit.modal(modal_layer, title, Vector2(width, 0))
+	return m
+
+
+func _close(back: Control) -> void:
+	back.queue_free()
+	map_view.input_enabled = true
+	_dirty = true
+
+
+func _show_sell() -> void:
+	var p: Dictionary = Game.provinces[selected]
+	var m := _modal("Sell Food & Raw Materials — %s" % p["name"], 640)
+	var v: VBoxContainer = m[1]
+	var need := int(ceil(Game.food_upkeep(p["army"]) + p["pop"] * 0.03))
+	v.add_child(UIKit.label("Your people and soldiers here eat about %d food a season." % need, 16, UIKit.WOOD))
+	var counters := {}
+	var total_lbl := UIKit.label("", 22, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	var upd := func():
+		var g := 0
+		for r in counters:
+			g += counters[r].value * Data.SELL_PRICE[r]
+		total_lbl.text = "Sale value: %d gold" % g
+	for r in Data.RESOURCES:
+		var row := HBoxContainer.new()
+		var rname := UIKit.label("%s (%d)  %dg each" % [r.capitalize(), p[r], Data.SELL_PRICE[r]], 18)
+		rname.custom_minimum_size = Vector2(200, 0)
+		row.add_child(rname)
+		var c := Counter.new(p[r])
+		c.changed.connect(func(_v): upd.call())
+		counters[r] = c
+		row.add_child(c)
+		v.add_child(row)
+	v.add_child(total_lbl)
+	upd.call()
+	var btns := HBoxContainer.new()
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(btns)
+	btns.add_child(UIKit.button("Cancel", func(): _close(m[0]), 160))
+	btns.add_child(UIKit.button("Sell", func():
+		for r in counters:
+			Game.sell(p, r, counters[r].value)
+		_close(m[0]), 160))
+
+
+func _show_hire() -> void:
+	var p: Dictionary = Game.provinces[selected]
+	var lord := _me()
+	var fid: String = lord["faction"]
+	var m := _modal("Hire Troops — %s" % p["name"], 720)
+	var v: VBoxContainer = m[1]
+	var info := UIKit.label("", 18, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(info)
+	var counters := {}
+	var cost_lbl := UIKit.label("", 22, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
+	var hire_btn := UIKit.button("Hire", func(): pass, 160)
+	var upd := func():
+		var g := 0
+		var iron := 0
+		var men := 0
+		for uid in counters:
+			var c := Game.hire_cost(fid, uid, counters[uid].value)
+			g += c["gold"]
+			iron += c["iron"]
+			men += counters[uid].value
+		cost_lbl.text = "Cost: %d gold, %d iron, %d men" % [g, iron, men]
+		hire_btn.disabled = men == 0 or g > lord["gold"] or iron > p["iron"] or men > Game.max_recruits(p)
+	info.text = "Treasury %d gold · Iron here %d · Men willing to serve %d" % [lord["gold"], p["iron"], Game.max_recruits(p)]
+	for u in Data.faction(fid)["units"]:
+		var row := HBoxContainer.new()
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", 0)
+		col.custom_minimum_size = Vector2(250, 0)
+		col.add_child(UIKit.label("%s  (have %d)" % [u["name"], p["army"].get(u["id"], 0)], 18))
+		var iron_txt := "" if u["iron"] == 0 else " + %d iron" % u["iron"]
+		col.add_child(UIKit.label("%s · %dg%s · Atk %s Def %s%s" % [Data.ROLE_NAMES[u["role"]], u["gold"], iron_txt, u["atk"], u["def"], "" if u["rng"] == 0 else " Rng %s" % u["rng"]], 13, UIKit.WOOD))
+		row.add_child(col)
+		var afford := mini(Game.max_recruits(p), int(lord["gold"] / u["gold"]))
+		if u["iron"] > 0:
+			afford = mini(afford, int(p["iron"] / u["iron"]))
+		var c := Counter.new(afford)
+		c.changed.connect(func(_v): upd.call())
+		counters[u["id"]] = c
+		row.add_child(c)
+		v.add_child(row)
+	v.add_child(cost_lbl)
+	upd.call()
+	var btns := HBoxContainer.new()
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(btns)
+	btns.add_child(UIKit.button("Cancel", func(): _close(m[0]), 160))
+	hire_btn.pressed.connect(func():
+		for uid in counters:
+			if counters[uid].value > 0:
+				Game.hire(p, uid, counters[uid].value)
+		_close(m[0]))
+	btns.add_child(hire_btn)
+
+
+func _show_build() -> void:
+	var p: Dictionary = Game.provinces[selected]
+	var m := _modal("Fortify %s" % p["name"])
+	var v: VBoxContainer = m[1]
+	var cur: Dictionary = Data.CASTLES[p["castle"]]
+	v.add_child(UIKit.label("Current defences: %s" % ("none" if p["castle"] == 0 else cur["name"]), 20))
+	if p["castle"] >= Data.CASTLES.size() - 1:
+		v.add_child(UIKit.label("This is already the mightiest fortress in the land.", 18, UIKit.WOOD))
+	else:
+		var nx: Dictionary = Data.CASTLES[p["castle"] + 1]
+		v.add_child(UIKit.label("Build a %s" % nx["name"], 24, UIKit.ACCENT))
+		v.add_child(UIKit.label("Needs %d gold, %d wood, %d stone, %d iron" % [nx["gold"], nx["wood"], nx["stone"], nx["iron"]], 18))
+		v.add_child(UIKit.label("You have %d gold; here %d wood, %d stone, %d iron" % [_me()["gold"], p["wood"], p["stone"], p["iron"]], 16, UIKit.WOOD))
+		v.add_child(UIKit.label("Defenders fight x%.2f harder; taxes +%d%%" % [nx["def"], int((nx["tax"] - 1) * 100)], 16, UIKit.WOOD))
+		var b := UIKit.button("Build", func():
+			Game.build(p)
+			_close(m[0]), 200)
+		b.disabled = not Game.can_build(p)
+		v.add_child(b)
+	v.add_child(UIKit.button("Close", func(): _close(m[0])))
+
+
+func _show_move_dialog(target: int) -> void:
+	var src: Dictionary = Game.provinces[selected]
+	var dst: Dictionary = Game.provinces[target]
+	var hostile: bool = dst["owner"] != Game.current
+	var m := _modal(("Attack %s" if hostile else "March to %s") % dst["name"], 680)
+	var v: VBoxContainer = m[1]
+	if hostile:
+		var dm := Battle.total(dst["army"])
+		v.add_child(UIKit.label("Held by %s with about %d defenders%s." % [Game.owner_name(dst["owner"]), dm if dm > 0 else int(dst["pop"] / 8.0), "" if dst["castle"] == 0 else " behind a " + Data.CASTLES[dst["castle"]]["name"]], 16, UIKit.WOOD))
+	var counters := {}
+	for k in src["army"]:
+		var row := HBoxContainer.new()
+		var l := UIKit.label(Data.unit_any(k)["name"], 18)
+		l.custom_minimum_size = Vector2(220, 0)
+		row.add_child(l)
+		var c := Counter.new(src["army"][k], src["army"][k])
+		counters[k] = c
+		row.add_child(c)
+		v.add_child(row)
+	var btns := HBoxContainer.new()
+	btns.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(btns)
+	btns.add_child(UIKit.button("Cancel", func(): _close(m[0]), 160))
+	btns.add_child(UIKit.button("Attack!" if hostile else "March", func():
+		var troops := {}
+		for k in counters:
+			if counters[k].value > 0:
+				troops[k] = counters[k].value
+		if troops.is_empty():
+			return
+		_close(m[0])
+		_cancel_move()
+		var b := Game.move_army(src, dst, troops)
+		if b != null:
+			_run_battle(b)
+		else:
+			selected = target
+			_dirty = true, 160))
+
+
+func _run_battle(b: Battle) -> void:
+	map_view.input_enabled = false
+	var bs := BattleScreen.new(b)
+	modal_layer.add_child(bs)
+	bs.done.connect(func(bt):
+		map_view.input_enabled = true
+		Game.conclude_battle(bt)
+		selected = bt.province_id
+		_dirty = true
+		Game.chronicle.clear()
+		_check_game_over())
+
+
+func _show_realm() -> void:
+	var m := _modal("The Realm of Eldmoor", 640)
+	var v: VBoxContainer = m[1]
+	var grid := GridContainer.new()
+	grid.columns = 5
+	v.add_child(grid)
+	for h in ["", "Lord", "Provinces", "Men", "Gold"]:
+		grid.add_child(UIKit.label(h, 16, UIKit.WOOD))
+	for l in Game.lords:
+		grid.add_child(Banner.new(l["color"], Data.faction(l["faction"])["emblem"], 28))
+		grid.add_child(UIKit.label("%s of %s%s" % [l["name"], l["house"], "" if l["alive"] else " (fallen)"], 18))
+		grid.add_child(UIKit.label(str(Game.province_count(l["id"])), 18))
+		grid.add_child(UIKit.label(str(Game.lord_men(l["id"])), 18))
+		grid.add_child(UIKit.label(str(l["gold"]) if not l["ai"] or l["id"] == Game.current else "?", 18))
+	var free := Game.province_count(-1)
+	v.add_child(UIKit.label("%d provinces are still held by free folk. Rule %d of %d to claim the throne, or destroy every rival." % [free, int(Game.provinces.size() * Game.WIN_SHARE), Game.provinces.size()], 16, UIKit.WOOD))
+	v.get_child(v.get_child_count() - 1).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(UIKit.button("Close", func(): _close(m[0])))
+
+
+func _show_menu() -> void:
+	var m := _modal("Menu", 400)
+	var v: VBoxContainer = m[1]
+	var status := UIKit.label("", 16, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
+	v.add_child(UIKit.button("Save Game", func(): status.text = "Game saved." if Game.save_game() else "Could not save."))
+	v.add_child(UIKit.button("Load Game", func():
+		if Game.load_game():
+			_close(m[0])
+			selected = -1
+			_begin_human_turn(true)))
+	v.add_child(UIKit.button("Quit to Title", func(): main.show_title()))
+	v.add_child(UIKit.button("Back to Game", func(): _close(m[0])))
+	v.add_child(status)
+
+
+# ------------------------------------------------------------ turns
+
+func _end_turn() -> void:
+	_cancel_move()
+	selected = -1
+	var next := Game.end_turn()
+	if next < 0:
+		_check_game_over()
+		return
+	_begin_human_turn(false)
+
+
+func _begin_human_turn(first: bool) -> void:
+	_dirty = true
+	if Game.winner != -1:
+		_check_game_over()
+		return
+	map_view.focus_on(_me()["capital"])
+	var news := Game.chronicle.duplicate()
+	Game.chronicle.clear()
+	if Game.human_count() > 1 or not news.is_empty() or first:
+		var l := _me()
+		var m := _modal("", 560)
+		var v: VBoxContainer = m[1]
+		var b := Banner.new(l["color"], Data.faction(l["faction"])["emblem"], 64)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		v.add_child(b)
+		v.add_child(UIKit.label("%s, Lord %s of %s" % [Game.season_name(), l["name"], l["house"]], 22, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+		v.add_child(UIKit.label("Your treasury holds %d gold." % l["gold"], 18, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
+		if news.is_empty():
+			v.add_child(UIKit.label("All is quiet in the realm.", 16, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER))
+		else:
+			v.add_child(UIKit.label("News from the realm:", 18))
+			for line in news.slice(maxi(0, news.size() - 8)):
+				var nl := UIKit.label("• " + line, 16, UIKit.WOOD)
+				nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				nl.custom_minimum_size = Vector2(500, 0)
+				v.add_child(nl)
+		v.add_child(UIKit.button("To Arms!", func(): _close(m[0])))
+
+
+func _check_game_over() -> void:
+	if Game.winner == -1:
+		return
+	var m := _modal("", 560)
+	var v: VBoxContainer = m[1]
+	if Game.winner >= 0:
+		var l: Dictionary = Game.lords[Game.winner]
+		v.add_child(Banner.new(l["color"], Data.faction(l["faction"])["emblem"], 80))
+		v.add_child(UIKit.label("%s of %s rules Eldmoor!" % [l["name"], l["house"]], 28, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+		v.add_child(UIKit.label("Victory, %s." % Game.season_name() if not l["ai"] else "Your banners have fallen.", 18, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	else:
+		v.add_child(UIKit.label("Every human lord has fallen.", 28, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(UIKit.button("Return to Title", func(): main.show_title()))

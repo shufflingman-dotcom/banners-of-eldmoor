@@ -1,0 +1,488 @@
+extends Node
+## Global game state and rules (autoload "Game").
+
+signal state_changed
+signal message(text: String)
+
+const SAVE_PATH := "user://savegame.json"
+const WIN_SHARE := 0.66
+
+var map_size := Vector2(2048, 1280)
+var provinces: Array = []  # Array of Dictionary
+var sea_lanes: Array = []
+var lords: Array = []
+var current := 0
+var season := 0
+var year := 1
+var difficulty := 1
+var in_game := false
+var winner := -1
+var chronicle: Array[String] = []  # events since the last human turn
+
+
+func _ready() -> void:
+	randomize()
+	load_map_data()
+
+
+func load_map_data() -> void:
+	var f := FileAccess.open("res://data/provinces.json", FileAccess.READ)
+	var d: Dictionary = JSON.parse_string(f.get_as_text())
+	map_size = Vector2(d["width"], d["height"])
+	sea_lanes = d["sea_lanes"]
+	provinces.clear()
+	for p in d["provinces"]:
+		provinces.append({
+			"id": int(p["id"]), "name": p["name"], "terrain": p["terrain"],
+			"center": Vector2(p["center"][0], p["center"][1]), "area": int(p["area"]),
+			"coastal": p["coastal"], "neighbors": p["neighbors"].map(func(x): return int(x)),
+			"owner": -1, "pop": 0, "food": 0, "wood": 0, "stone": 0, "iron": 0,
+			"army": {}, "castle": 0, "moved": false,
+		})
+
+
+# ---------------------------------------------------------------- setup
+
+## config: Array of {name, house, faction, ai(bool)}; only active slots.
+func new_game(config: Array, diff: int) -> void:
+	load_map_data()
+	difficulty = diff
+	lords.clear()
+	chronicle.clear()
+	season = 0
+	year = 1
+	winner = -1
+	for i in config.size():
+		var c: Dictionary = config[i]
+		lords.append({
+			"id": i, "name": c["name"], "house": c["house"], "faction": c["faction"],
+			"ai": c["ai"], "color": c["color"], "alive": true, "gold": 200, "capital": -1,
+		})
+	for p in provinces:
+		p["pop"] = randi_range(60, 160) + (60 if p["terrain"] == "plains" else 0)
+		p["food"] = randi_range(10, 40)
+		p["wood"] = randi_range(0, 20)
+		p["stone"] = randi_range(0, 15)
+		p["iron"] = randi_range(0, 8)
+		p["army"] = {"militia": _militia_for(p)}
+	_place_capitals()
+	current = 0
+	in_game = true
+	_run_from_current()
+
+
+func _militia_for(p: Dictionary) -> int:
+	return int(p["pop"] / 3.5 * Data.TERRAIN[p["terrain"]]["militia"])
+
+
+func _place_capitals() -> void:
+	var candidates := provinces.filter(func(p): return p["terrain"] != "mountains" and p["neighbors"].size() >= 3)
+	var chosen: Array = [candidates.pick_random()]
+	while chosen.size() < lords.size():
+		var best = null
+		var best_d := -1.0
+		for p in candidates:
+			if p in chosen:
+				continue
+			var dmin := INF
+			for c in chosen:
+				dmin = minf(dmin, p["center"].distance_to(c["center"]))
+			# Avoid the map edge a little.
+			if dmin > best_d:
+				best_d = dmin
+				best = p
+		chosen.append(best)
+	chosen.shuffle()
+	for i in lords.size():
+		var cap: Dictionary = chosen[i]
+		var lord: Dictionary = lords[i]
+		lord["capital"] = cap["id"]
+		_claim(cap, i)
+		cap["castle"] = 2
+		cap["pop"] = 220
+		cap["food"] = 60
+		cap["wood"] = 30
+		cap["stone"] = 20
+		cap["army"] = _starter_army(lord["faction"])
+		var n := 0
+		for nid in cap["neighbors"]:
+			var q: Dictionary = provinces[nid]
+			if q["owner"] == -1 and n < 2:
+				_claim(q, i)
+				q["army"] = {}
+				n += 1
+
+
+func _starter_army(fid: String) -> Dictionary:
+	var units: Array = Data.faction(fid)["units"]
+	var budget := [120, 70, 60, 50, 0]  # gold spent per unit slot
+	var army := {}
+	for j in units.size():
+		var u: Dictionary = units[j]
+		var c := int(budget[j] / u["gold"])
+		if c > 0:
+			army[u["id"]] = c
+	return army
+
+
+func _claim(p: Dictionary, lord_id: int) -> void:
+	p["owner"] = lord_id
+
+
+# ---------------------------------------------------------------- queries
+
+func is_ai(lord_id: int) -> bool:
+	return lord_id < 0 or lords[lord_id]["ai"]
+
+
+func lord_provinces(lord_id: int) -> Array:
+	return provinces.filter(func(p): return p["owner"] == lord_id)
+
+
+func province_count(lord_id: int) -> int:
+	var n := 0
+	for p in provinces:
+		if p["owner"] == lord_id:
+			n += 1
+	return n
+
+
+func lord_men(lord_id: int) -> int:
+	var n := 0
+	for p in provinces:
+		if p["owner"] == lord_id:
+			n += Battle.total(p["army"])
+	return n
+
+
+func owner_name(o: int) -> String:
+	return "Free folk" if o < 0 else "%s of %s" % [lords[o]["name"], lords[o]["house"]]
+
+
+func season_name() -> String:
+	return "%s, Year %d" % [Data.SEASONS[season], year]
+
+
+func food_upkeep(army: Dictionary) -> float:
+	var f := 0.0
+	for k in army:
+		f += army[k] * Data.unit_any(k)["food"] * 0.25
+	return f
+
+
+func max_recruits(p: Dictionary) -> int:
+	return int(p["pop"] * 0.35)
+
+
+# ---------------------------------------------------------------- economy
+
+func _start_turn_economy(lord_id: int) -> void:
+	var lord: Dictionary = lords[lord_id]
+	var fac := Data.faction(lord["faction"])
+	var season_food: float = [0.9, 1.2, 1.5, 0.3][season]
+	var income := 0
+	for p in provinces:
+		if p["owner"] != lord_id:
+			continue
+		p["moved"] = false
+		var t: Dictionary = Data.TERRAIN[p["terrain"]]
+		var scale: float = p["pop"] / 100.0
+		p["food"] += int(t["food"] * scale * season_food)
+		p["wood"] += int(t["wood"] * scale)
+		p["stone"] += int(t["stone"] * scale)
+		p["iron"] += int(t["iron"] * scale)
+		income += int(p["pop"] * 0.07 * fac["tax"] * Data.CASTLES[p["castle"]]["tax"])
+		if p["pop"] < _pop_cap(p) and season != 3:
+			var grow := int(p["pop"] * 0.04 * fac["growth"]) + 1
+			p["pop"] = mini(p["pop"] + grow, _pop_cap(p))
+	_feed_realm(lord_id)
+	if lord["ai"]:
+		income = int(income * Data.AI_GOLD_BONUS[difficulty])
+	lord["gold"] += income
+
+
+## Soldiers and peasants eat. Each province feeds itself first, then the
+## lord's other granaries make up any shortfall. A realm-wide shortage is famine.
+func _feed_realm(lord_id: int) -> void:
+	var owned := lord_provinces(lord_id)
+	var short := 0.0
+	var surplus := []
+	for p in owned:
+		var need: float = food_upkeep(p["army"]) + p["pop"] * 0.03
+		var n := int(ceil(need))
+		if p["food"] >= n:
+			p["food"] -= n
+			surplus.append(p)
+		else:
+			short += n - p["food"]
+			p["food"] = 0
+	for p in surplus:
+		if short <= 0:
+			break
+		var take := mini(p["food"], int(ceil(short)))
+		p["food"] -= take
+		short -= take
+	if short > 0:
+		for p in owned:
+			for k in p["army"].keys():
+				p["army"][k] = int(p["army"][k] * 0.92)
+			p["pop"] = maxi(20, int(p["pop"] * 0.97))
+			_clean_army(p)
+		if not lords[lord_id]["ai"]:
+			chronicle.append("Famine! Your granaries are empty and soldiers desert. Keep more food.")
+
+
+func _pop_cap(p: Dictionary) -> int:
+	return {"plains": 450, "forest": 300, "hills": 300, "mountains": 200, "marsh": 220}[p["terrain"]] + p["castle"] * 60
+
+
+func _clean_army(p: Dictionary) -> void:
+	for k in p["army"].keys():
+		if p["army"][k] <= 0:
+			p["army"].erase(k)
+
+
+# ---------------------------------------------------------------- actions
+
+func sell(p: Dictionary, res: String, amount: int) -> int:
+	amount = clampi(amount, 0, p[res])
+	var gold: int = amount * Data.SELL_PRICE[res]
+	p[res] -= amount
+	lords[p["owner"]]["gold"] += gold
+	state_changed.emit()
+	return gold
+
+
+func hire_cost(fid: String, uid: String, n: int) -> Dictionary:
+	var u := Data.unit(fid, uid)
+	return {"gold": u["gold"] * n, "iron": u["iron"] * n}
+
+
+func can_hire(p: Dictionary, uid: String, n: int) -> bool:
+	var lord: Dictionary = lords[p["owner"]]
+	var c := hire_cost(lord["faction"], uid, n)
+	return n > 0 and lord["gold"] >= c["gold"] and p["iron"] >= c["iron"] and n <= max_recruits(p)
+
+
+func hire(p: Dictionary, uid: String, n: int) -> bool:
+	if not can_hire(p, uid, n):
+		return false
+	var lord: Dictionary = lords[p["owner"]]
+	var c := hire_cost(lord["faction"], uid, n)
+	lord["gold"] -= c["gold"]
+	p["iron"] -= c["iron"]
+	p["pop"] -= n
+	p["army"][uid] = p["army"].get(uid, 0) + n
+	state_changed.emit()
+	return true
+
+
+func can_build(p: Dictionary) -> bool:
+	if p["castle"] >= Data.CASTLES.size() - 1:
+		return false
+	var c: Dictionary = Data.CASTLES[p["castle"] + 1]
+	return lords[p["owner"]]["gold"] >= c["gold"] and p["wood"] >= c["wood"] and p["stone"] >= c["stone"] and p["iron"] >= c["iron"]
+
+
+func build(p: Dictionary) -> bool:
+	if not can_build(p):
+		return false
+	var c: Dictionary = Data.CASTLES[p["castle"] + 1]
+	lords[p["owner"]]["gold"] -= c["gold"]
+	for r in ["wood", "stone", "iron"]:
+		p[r] -= c[r]
+	p["castle"] += 1
+	state_changed.emit()
+	return true
+
+
+## Moves troops between the lord's own provinces. Returns null.
+## If the target is hostile, returns a Battle for the caller to run.
+func move_army(src: Dictionary, dst: Dictionary, troops: Dictionary) -> Battle:
+	var lord_id: int = src["owner"]
+	for k in troops:
+		src["army"][k] = src["army"].get(k, 0) - troops[k]
+	_clean_army(src)
+	if dst["owner"] == lord_id:
+		for k in troops:
+			dst["army"][k] = dst["army"].get(k, 0) + troops[k]
+		dst["moved"] = true
+		state_changed.emit()
+		return null
+	var defenders: Dictionary = dst["army"].duplicate()
+	if Battle.total(defenders) == 0 and dst["owner"] >= 0:
+		defenders = {"militia": int(dst["pop"] / 8.0)}
+	return Battle.new(lord_id, dst["owner"], dst["id"], src["id"], troops, defenders, dst["castle"], dst["terrain"])
+
+
+## Applies a finished battle's result to the map.
+func conclude_battle(b: Battle) -> void:
+	var dst: Dictionary = provinces[b.province_id]
+	var src: Dictionary = provinces[b.from_id]
+	var att_name: String = owner_name(b.attacker_lord)
+	var dfn_name: String = owner_name(b.defender_lord)
+	var lost_lord := b.defender_lord
+	if b.winner == "attacker":
+		dst["owner"] = b.attacker_lord
+		dst["army"] = b.att.duplicate()
+		_clean_army(dst)
+		dst["moved"] = true
+		dst["castle"] = maxi(0, dst["castle"] - 1)
+		dst["pop"] = int(dst["pop"] * 0.8)
+		var line := "%s seized %s from %s." % [att_name, dst["name"], dfn_name]
+		_post(line, b)
+		if lost_lord >= 0:
+			_check_lord(lost_lord)
+	else:
+		dst["army"] = b.def.duplicate()
+		_clean_army(dst)
+		# Survivors limp home if home is still theirs.
+		if src["owner"] == b.attacker_lord:
+			for k in b.att:
+				src["army"][k] = src["army"].get(k, 0) + b.att[k]
+			_clean_army(src)
+		_post("%s held %s against %s." % [dfn_name, dst["name"], att_name], b)
+	_check_victory()
+	state_changed.emit()
+
+
+func _post(line: String, b: Battle) -> void:
+	var involves_human: bool = (b.attacker_lord >= 0 and not lords[b.attacker_lord]["ai"]) or (b.defender_lord >= 0 and not lords[b.defender_lord]["ai"])
+	if involves_human or b.defender_lord >= 0:
+		chronicle.append(line)
+	message.emit(line)
+
+
+func _check_lord(lord_id: int) -> void:
+	var lord: Dictionary = lords[lord_id]
+	var owned := lord_provinces(lord_id)
+	if owned.is_empty():
+		lord["alive"] = false
+		chronicle.append("%s has been destroyed!" % owner_name(lord_id))
+		return
+	if provinces[lord["capital"]]["owner"] != lord_id:
+		owned.sort_custom(func(a, b): return a["castle"] * 1000 + a["pop"] > b["castle"] * 1000 + b["pop"])
+		lord["capital"] = owned[0]["id"]
+		chronicle.append("%s flees to a new seat at %s." % [owner_name(lord_id), owned[0]["name"]])
+
+
+func _check_victory() -> void:
+	var alive := lords.filter(func(l): return l["alive"])
+	if alive.size() == 1:
+		winner = alive[0]["id"]
+		return
+	for l in alive:
+		if province_count(l["id"]) >= int(provinces.size() * WIN_SHARE):
+			winner = l["id"]
+			return
+	var had_humans := lords.any(func(l): return not l["ai"])
+	if had_humans and lords.all(func(l): return l["ai"] or not l["alive"]):
+		winner = -2  # every human lord has fallen
+
+
+# ---------------------------------------------------------------- turns
+
+## Ends the current lord's turn and runs AI lords until a human must act.
+## Returns the id of the next human lord, or -1 if the game ended.
+func end_turn() -> int:
+	_advance_index()
+	return _run_from_current()
+
+
+func _run_from_current() -> int:
+	for _guard in 1000:
+		if winner != -1:
+			return -1
+		var lord: Dictionary = lords[current]
+		_start_turn_economy(current)
+		if not lord["ai"]:
+			state_changed.emit()
+			return current
+		AI.take_turn(current)
+		_check_victory()
+		if winner != -1:
+			state_changed.emit()
+			return -1
+		_advance_index()
+	return -1
+
+
+func _advance_index() -> void:
+	for i in lords.size():
+		current += 1
+		if current >= lords.size():
+			current = 0
+			season += 1
+			_regrow_free_folk()
+			if season > 3:
+				season = 0
+				year += 1
+		if lords[current]["alive"]:
+			return
+
+
+func _regrow_free_folk() -> void:
+	for p in provinces:
+		if p["owner"] == -1:
+			p["army"]["militia"] = mini(_militia_for(p), p["army"].get("militia", 0) + 4)
+
+
+func human_count() -> int:
+	return lords.filter(func(l): return not l["ai"] and l["alive"]).size()
+
+
+# ---------------------------------------------------------------- save / load
+
+func save_game() -> bool:
+	var dyn := []
+	for p in provinces:
+		dyn.append({"owner": p["owner"], "pop": p["pop"], "food": p["food"], "wood": p["wood"], "stone": p["stone"], "iron": p["iron"], "army": p["army"], "castle": p["castle"], "moved": p["moved"]})
+	var ls := []
+	for l in lords:
+		var c: Dictionary = l.duplicate()
+		c["color"] = l["color"].to_html()
+		ls.append(c)
+	var data := {"version": 1, "lords": ls, "provinces": dyn, "current": current, "season": season, "year": year, "difficulty": difficulty}
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(data))
+	return true
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(SAVE_PATH)
+
+
+func load_game() -> bool:
+	if not has_save():
+		return false
+	var d = JSON.parse_string(FileAccess.open(SAVE_PATH, FileAccess.READ).get_as_text())
+	if typeof(d) != TYPE_DICTIONARY:
+		return false
+	load_map_data()
+	lords.clear()
+	for l in d["lords"]:
+		l["color"] = Color.html(l["color"])
+		for k in ["id", "gold", "capital"]:
+			l[k] = int(l[k])
+		lords.append(l)
+	for i in provinces.size():
+		var s: Dictionary = d["provinces"][i]
+		var p: Dictionary = provinces[i]
+		for k in ["owner", "pop", "food", "wood", "stone", "iron", "castle"]:
+			p[k] = int(s[k])
+		p["moved"] = s["moved"]
+		var army := {}
+		for k in s["army"]:
+			army[k] = int(s["army"][k])
+		p["army"] = army
+	current = int(d["current"])
+	season = int(d["season"])
+	year = int(d["year"])
+	difficulty = int(d["difficulty"])
+	winner = -1
+	chronicle.clear()
+	in_game = true
+	state_changed.emit()
+	return true
