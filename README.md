@@ -95,3 +95,7 @@ For a new event sound, drop `name.ogg` into `assets/audio/sfx/` and call `Sound.
 Players set music and effects volume, or mute everything, from **Sound** on the title screen or the in-game
 **Menu**; the choice is saved in `user://settings.cfg`. In browsers, sound starts after the first tap or click
 (a browser rule).
+
+## Store builds
+
+Settings menu, achievements, Steam support, phone layout checks and desktop/iOS builds: see [docs/STORE_PREP.md](docs/STORE_PREP.md).

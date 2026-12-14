@@ -1,0 +1,123 @@
+name: Desktop and iOS builds
+
+# Builds Windows, macOS and Linux versions (and an iOS Xcode project when an
+# Apple Team ID is configured) on every push to main, every pull request and
+# every version tag. Download them from the run's "Artifacts" section.
+# Tag a commit "v0.2.0" (for example) and the builds are attached to a GitHub
+# Release automatically.
+#
+# Optional repository settings (Settings > Secrets and variables > Actions):
+#   Variables:  STEAM_APP_ID   your Steam App ID; adds Steam builds with
+#                              GodotSteam installed and achievements switched on
+#               APPLE_TEAM_ID  your 10-character Apple Team ID; adds the iOS
+#                              Xcode project (open it on a Mac to sign/upload)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.3"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-templates-v1
+
+      - name: Download Godot and export templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          cd ~/godot
+          wget -q https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          wget -q https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          unzip -q Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot
+          unzip -q Godot_v${GODOT_VERSION}-stable_export_templates.tpz \
+            'templates/linux_release.x86_64' 'templates/windows_release_x86_64.exe' \
+            'templates/macos.zip' 'templates/ios.zip' 'templates/version.txt'
+          mv templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          rm -f *.zip *.tpz
+
+      - name: Import and run tests
+        run: |
+          ~/godot/godot --headless --import || true
+          ~/godot/godot --headless -s res://tests/sim.gd
+          ~/godot/godot --headless -s res://tests/platform_test.gd
+
+      - name: Phone layout check (touch sizes and notches)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          tools/phone_check.sh ~/godot/godot build/phone_check
+
+      - name: Export Windows, macOS and Linux
+        run: |
+          mkdir -p build/windows build/macos build/linux dist
+          touch build/.gdignore
+          ~/godot/godot --headless --export-release "Windows Desktop" build/windows/BannersOfEldmoor.exe
+          ~/godot/godot --headless --export-release "Linux" build/linux/BannersOfEldmoor.x86_64
+          ~/godot/godot --headless --export-release "macOS" build/macos/BannersOfEldmoor.zip
+          (cd build/windows && zip -q ../../dist/BannersOfEldmoor-windows.zip *)
+          (cd build/linux && zip -q ../../dist/BannersOfEldmoor-linux.zip *)
+          cp build/macos/BannersOfEldmoor.zip dist/BannersOfEldmoor-macos.zip
+          ls -la dist
+
+      - name: Export iOS Xcode project
+        if: vars.APPLE_TEAM_ID != ''
+        env:
+          TEAM: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          sed -i "s/application\/app_store_team_id=\"\"/application\/app_store_team_id=\"${TEAM}\"/" export_presets.cfg
+          mkdir -p build/ios
+          ~/godot/godot --headless --export-release "iOS" build/ios/BannersOfEldmoor.ipa
+          (cd build && zip -qr ../dist/BannersOfEldmoor-ios-xcode.zip ios)
+
+      - name: Steam builds (GodotSteam + achievements on)
+        if: vars.STEAM_APP_ID != ''
+        env:
+          APP_ID: ${{ vars.STEAM_APP_ID }}
+        run: |
+          tools/steam/install_godotsteam.sh
+          sed -i "s/^steam\/app_id=.*/steam\/app_id=${APP_ID}/" project.godot
+          ~/godot/godot --headless --import || true
+          mkdir -p build/steam/windows build/steam/linux build/steam/macos
+          ~/godot/godot --headless --export-release "Windows Desktop" build/steam/windows/BannersOfEldmoor.exe
+          ~/godot/godot --headless --export-release "Linux" build/steam/linux/BannersOfEldmoor.x86_64
+          ~/godot/godot --headless --export-release "macOS" build/steam/macos/BannersOfEldmoor.zip
+          (cd build/steam/windows && zip -qr ../../../dist/BannersOfEldmoor-steam-windows.zip .)
+          (cd build/steam/linux && zip -qr ../../../dist/BannersOfEldmoor-steam-linux.zip .)
+          cp build/steam/macos/BannersOfEldmoor.zip dist/BannersOfEldmoor-steam-macos.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BannersOfEldmoor-builds
+          path: dist/*
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-layout-check
+          path: build/phone_check/
+
+      - name: Attach builds to the GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*

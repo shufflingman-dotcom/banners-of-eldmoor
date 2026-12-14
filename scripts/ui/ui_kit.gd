@@ -98,11 +98,42 @@ static func modal(parent: Node, title: String, min_size := Vector2(560, 0)) -> A
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = min_size
 	center.add_child(panel)
+	# Never ask for more width than the screen has (phones at large UI sizes).
+	var clamp_w := func():
+		if back.size.x > 0:
+			panel.custom_minimum_size.x = minf(min_size.x, back.size.x - 16)
+	back.resized.connect(clamp_w)
+	clamp_w.call_deferred()
 	var v := VBoxContainer.new()
-	panel.add_child(v)
+	panel.add_child(fit_scroll(v, back, 56))
 	if title != "":
 		v.add_child(label(title, 28, ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
 	return [back, v]
+
+
+## Wraps `content` in a ScrollContainer that is exactly as tall as the content
+## until that would overflow `frame` (minus `reserve` px), then scrolls.
+## Keeps dialogs usable on short phone screens at large UI sizes.
+static func fit_scroll(content: Control, frame: Control, reserve := 40) -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus = true
+	scroll.add_child(content)
+	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var fit := func():
+		if not is_instance_valid(scroll) or not is_instance_valid(frame) or not frame.is_inside_tree():
+			return
+		var want := content.get_combined_minimum_size()
+		var avail := frame.size.y - reserve
+		if avail <= 0:
+			avail = frame.get_viewport_rect().size.y - reserve
+		# Leave room for the scrollbar when it shows, so it never covers buttons.
+		var bar := scroll.get_v_scroll_bar().get_combined_minimum_size().x + 6 if want.y > avail else 0.0
+		scroll.custom_minimum_size = Vector2(want.x + bar, minf(want.y, avail))
+	content.minimum_size_changed.connect(fit)
+	frame.resized.connect(fit)
+	fit.call_deferred()
+	return scroll
 
 
 ## 950 -> "950", 1234 -> "1.2k", 25300 -> "25k". For tight spots like map labels.

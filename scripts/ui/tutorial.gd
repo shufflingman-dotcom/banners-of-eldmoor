@@ -75,8 +75,8 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(row)
-	row.add_child(UIKit.button("Skip tutorial", _finish, 0, 44))
-	next_btn = UIKit.button("Next", _advance, 110, 44)
+	row.add_child(UIKit.button("Skip tutorial", _finish, 0, 48))
+	next_btn = UIKit.button("Next", _advance, 110, 48)
 	row.add_child(next_btn)
 	_show_step()
 

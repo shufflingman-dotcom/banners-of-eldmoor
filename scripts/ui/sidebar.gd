@@ -135,8 +135,26 @@ func _divider() -> Control:
 	return d
 
 
+## On short screens (phones at a touch-friendly UI size) drop the decorative
+## parts so the stats and all four buttons still fit.
+var _fit_h := -1.0
+
+func _fit_height() -> void:
+	var h := get_parent_area_size().y
+	if is_equal_approx(h, _fit_h):
+		return
+	_fit_h = h
+	var compact := h < 640.0
+	crest.visible = not compact
+	subtitle.visible = not compact
+	lord_line.visible = h >= 520.0
+	watermark.get_parent().visible = not compact
+	title.visible = h >= 430.0
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	_fit_height()
 	# The crest sways gently, like a hanging shield.
 	if crest.size.x > 0:
 		crest.pivot_offset = Vector2(crest.size.x * 0.5, 0)

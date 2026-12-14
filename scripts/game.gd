@@ -3,6 +3,8 @@ extends Node
 
 signal state_changed
 signal message(text: String)
+signal battle_concluded(b: Battle)
+signal castle_built(p: Dictionary)
 
 const SAVE_PATH := "user://savegame.json"
 const WIN_SHARE := 0.66
@@ -311,6 +313,7 @@ func build(p: Dictionary) -> bool:
 	for r in ["wood", "stone", "iron"]:
 		p[r] -= c[r]
 	p["castle"] += 1
+	castle_built.emit(p)
 	state_changed.emit()
 	return true
 
@@ -371,6 +374,7 @@ func conclude_battle(b: Battle) -> void:
 		_post("%s held %s against %s." % [dfn_name, dst["name"], att_name], b)
 	Heroes.after_battle(b, dst)
 	_check_victory()
+	battle_concluded.emit(b)
 	state_changed.emit()
 
 
@@ -495,6 +499,8 @@ func save_game() -> bool:
 	if f == null:
 		return false
 	f.store_string(JSON.stringify(data))
+	f.close()
+	Platform.cloud_push(SAVE_PATH)
 	return true
 
 

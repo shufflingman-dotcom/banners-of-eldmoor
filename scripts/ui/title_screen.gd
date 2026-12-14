@@ -21,7 +21,7 @@ func _ready() -> void:
 	center.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 14)
-	panel.add_child(v)
+	panel.add_child(UIKit.fit_scroll(v, self, 40))
 	var hb := HBoxContainer.new()
 	hb.alignment = BoxContainer.ALIGNMENT_CENTER
 	hb.add_child(Banner.new(Data.LORD_COLORS[0], "cross", 56))
@@ -38,7 +38,8 @@ func _ready() -> void:
 	var cont := UIKit.button("Continue Saved Game", _continue)
 	cont.disabled = not Game.has_save()
 	v.add_child(cont)
-	v.add_child(UIKit.button("Sound", func(): SoundSettings.open(self)))
+	v.add_child(UIKit.button("Settings", func(): SettingsMenu.open(self)))
+	v.add_child(UIKit.button("Achievements", func(): AchievementsDialog.open(self)))
 	if not OS.has_feature("ios") and not OS.has_feature("web"):
 		v.add_child(UIKit.button("Quit", func(): get_tree().quit()))
 	v.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version")), 14, UIKit.WOOD, HORIZONTAL_ALIGNMENT_RIGHT))
