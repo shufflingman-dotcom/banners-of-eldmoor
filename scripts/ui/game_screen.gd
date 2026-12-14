@@ -29,6 +29,7 @@ func _ready() -> void:
 	_build_sidebar()
 	_build_card()
 	_build_mode_bar()
+	_build_zoom_buttons()
 	modal_layer = Control.new()
 	modal_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -96,6 +97,18 @@ func _build_card() -> void:
 	card_box = VBoxContainer.new()
 	card.add_child(card_box)
 	card.visible = false
+
+
+func _build_zoom_buttons() -> void:
+	var box := VBoxContainer.new()
+	box.anchor_top = 1.0
+	box.anchor_bottom = 1.0
+	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	box.offset_left = 244
+	box.offset_bottom = -12
+	add_child(box)
+	box.add_child(UIKit.button("+", func(): map_view.zoom_step(1.6), 60, 60))
+	box.add_child(UIKit.button("-", func(): map_view.zoom_step(1.0 / 1.6), 60, 60))
 
 
 func _build_mode_bar() -> void:

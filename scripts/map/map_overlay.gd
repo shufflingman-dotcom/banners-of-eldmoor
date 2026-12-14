@@ -25,7 +25,7 @@ func _draw() -> void:
 		var o: int = p["owner"]
 		var col: Color = Game.lords[o]["color"] if o >= 0 else Color(0.55, 0.5, 0.45)
 		var is_cap: bool = o >= 0 and Game.lords[o]["capital"] == p["id"]
-		var s := clampf(inv, 0.7, 2.2)
+		var s := clampf(inv, 0.32, 2.2)
 		if p["castle"] > 0:
 			_draw_castle(c + Vector2(0, -6) * s, p["castle"], col, s, p["id"])
 		if is_cap:
@@ -38,17 +38,26 @@ func _draw() -> void:
 			var big := clampf(0.85 + men / 400.0, 0.85, 1.35)
 			Cloth.draw_pole_flag(self, pos, 26 * s * big, 16 * s * big, col, em, t, p["id"] * 1.7, false, p["moved"])
 		if men > 0 and (o >= 0 or zoom > 0.8):
-			var txt := str(men)
-			var fs := int(16 * s)
-			var tsz := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_CENTER, -1, fs)
-			var tp := c + Vector2(-tsz.x / 2, 22 * s)
-			draw_rect(Rect2(tp + Vector2(-4 * s, -tsz.y + 2 * s), tsz + Vector2(8 * s, 2 * s)), Color(0.1, 0.07, 0.05, 0.7))
-			draw_string(font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.95, 0.8) if o >= 0 else Color(0.8, 0.8, 0.8))
+			var fs := minf(16.0 * s * zoom, 26.0)
+			_label(c + Vector2(0, 22 * s), str(men), fs, Color(1, 0.95, 0.8) if o >= 0 else Color(0.8, 0.8, 0.8), true)
 		if zoom > 0.9:
-			var fs2 := int(14 * s)
-			var nsz := font.get_string_size(p["name"], HORIZONTAL_ALIGNMENT_CENTER, -1, fs2)
-			draw_string_outline(font, c + Vector2(-nsz.x / 2, 42 * s), p["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, 4, Color(0, 0, 0, 0.7))
-			draw_string(font, c + Vector2(-nsz.x / 2, 42 * s), p["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, fs2, Color(1, 0.97, 0.88))
+			_label(c + Vector2(0, 42 * s), p["name"], minf(14.0 * s * zoom, 22.0), Color(1, 0.97, 0.88), false)
+
+
+## Text rendered at screen resolution (crisp at any zoom), centred on `at`.
+func _label(at: Vector2, txt: String, screen_px: float, col: Color, boxed: bool) -> void:
+	var font := ThemeDB.fallback_font
+	var zoom: float = view.camera.zoom.x
+	var fs := maxi(8, int(screen_px))
+	var sz := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	draw_set_transform(at, 0.0, Vector2.ONE / zoom)
+	var tp := Vector2(-sz.x / 2, 0)
+	if boxed:
+		draw_rect(Rect2(tp + Vector2(-5, -sz.y + 4), sz + Vector2(10, 2)), Color(0.1, 0.07, 0.05, 0.72))
+	else:
+		draw_string_outline(font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(3, fs / 5), Color(0, 0, 0, 0.7))
+	draw_string(font, tp, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_castle(c: Vector2, level: int, col: Color, s: float, seed_id: int) -> void:
