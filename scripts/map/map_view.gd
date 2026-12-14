@@ -43,11 +43,15 @@ var _last_drag_ms := 0
 var _mat: ShaderMaterial
 
 
+var _painted_hd := false
+
+
 func _ready() -> void:
 	sprite = Sprite2D.new()
 	# The painted HD map (2 px per map unit) when it has been built, else the original art.
 	var hd := "res://assets/map/terrain_hd.jpg"
-	sprite.texture = load(hd) if ResourceLoader.exists(hd) else load("res://assets/map/terrain.png")
+	_painted_hd = ResourceLoader.exists(hd)
+	sprite.texture = load(hd) if _painted_hd else load("res://assets/map/terrain.png")
 	sprite.scale = Game.map_size / sprite.texture.get_size()
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.centered = false
@@ -98,6 +102,10 @@ func _setup_ground(mat: ShaderMaterial) -> void:
 	for p in Game.provinces:
 		tp.set_pixel(p["id"] + 1, 0, Color((order.find(p["terrain"]) + 1) / 8.0, 0, 0, 1))
 	mat.set_shader_parameter("terrain_pal", ImageTexture.create_from_image(tp))
+	# Ollie's hand-painted world map shows at every zoom, so the tiles stay off (and unloaded).
+	if _painted_hd:
+		mat.set_shader_parameter("has_ground", false)
+		return
 	var all_there := true
 	for pair in [["g_grass", "ground_grass"], ["g_meadow", "ground_meadow"], ["g_forest", "ground_forest"], ["g_hills", "ground_hills"],
 			["g_rock", "ground_rock"], ["g_marsh", "ground_marsh"], ["g_sand", "ground_sand"]]:
