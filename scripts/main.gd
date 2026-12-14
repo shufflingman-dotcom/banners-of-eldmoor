@@ -29,6 +29,10 @@ func _ready() -> void:
 	_update_rotate_prompt()
 	get_viewport().size_changed.connect(_update_rotate_prompt)
 	show_title()
+	if Bench.wanted():
+		var b := Bench.new()
+		b.main = self
+		add_child(b)
 
 
 func _update_rotate_prompt() -> void:

@@ -31,8 +31,9 @@ static func _with_mipmaps(t: Texture2D) -> Texture2D:
 		return t
 	if img.is_compressed():
 		img.decompress()
-	if not img.has_mipmaps():
-		img.generate_mipmaps()
+	if img.has_mipmaps():
+		return t  # imported with mipmaps already (the project default), nothing to rebuild
+	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
