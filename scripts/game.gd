@@ -24,6 +24,14 @@ var heroes: Array = []  # see heroes.gd
 var pending_events: Array = []  # random events waiting for a human lord (see events.gd)
 var campaign: Dictionary = {}  # set while a story chapter is played (see campaign.gd)
 
+# Rival turns on the map: while record_ai_turns is on, each AI lord's marches and attacks
+# are noted with the map as it looked before and after, so the game screen can play them
+# back (see TurnReplay). The rules run exactly as before; only the notes are new.
+var record_ai_turns := false
+var replay: Array = []  # [{kind, lord, from, to, men, ...}] since the last end_turn()
+var _ai_acting := -1  # lord whose AI is moving right now
+var _pending_attack := {}
+
 
 func _ready() -> void:
 	randomize()
@@ -323,6 +331,7 @@ func build(p: Dictionary) -> bool:
 ## hero_mode: 1 = the hero here marches too, 0 = stays, -1 = auto (see Heroes.follows).
 func move_army(src: Dictionary, dst: Dictionary, troops: Dictionary, hero_mode := -1) -> Battle:
 	var lord_id: int = src["owner"]
+	var rec := _note_start(lord_id, src, dst, troops)
 	var hero := Heroes.follows(src, dst, troops, hero_mode)
 	for k in troops:
 		src["army"][k] = src["army"].get(k, 0) - troops[k]
@@ -333,6 +342,10 @@ func move_army(src: Dictionary, dst: Dictionary, troops: Dictionary, hero_mode :
 		dst["moved"] = true
 		if hero >= 0:
 			heroes[hero]["prov"] = dst["id"]
+		if not rec.is_empty():
+			rec["kind"] = "march"
+			rec["after"] = _touched(rec)
+			replay.append(rec)
 		state_changed.emit()
 		return null
 	var defenders: Dictionary = dst["army"].duplicate()
@@ -342,6 +355,10 @@ func move_army(src: Dictionary, dst: Dictionary, troops: Dictionary, hero_mode :
 	if hero >= 0:
 		heroes[hero]["prov"] = -1  # on the march
 	b.set_heroes(hero, Heroes.at(dst["id"]))
+	if not rec.is_empty():
+		rec["kind"] = "attack"
+		rec["defender"] = dst["owner"]
+		_pending_attack = rec
 	return b
 
 
@@ -373,8 +390,58 @@ func conclude_battle(b: Battle) -> void:
 			_clean_army(src)
 		_post("%s held %s against %s." % [dfn_name, dst["name"], att_name], b)
 	Heroes.after_battle(b, dst)
+	if not _pending_attack.is_empty() and _pending_attack["to"] == b.province_id:
+		_pending_attack["won"] = b.winner == "attacker"
+		_pending_attack["lost"] = Battle.total(b.att_start) - Battle.total(b.att)
+		_pending_attack["after"] = _touched(_pending_attack)
+		replay.append(_pending_attack)
+	_pending_attack = {}
 	_check_victory()
 	battle_concluded.emit(b)
+	state_changed.emit()
+
+
+## Starts a note of an AI lord's move (empty when nobody is watching).
+func _note_start(lord_id: int, src: Dictionary, dst: Dictionary, troops: Dictionary) -> Dictionary:
+	if not record_ai_turns or lord_id != _ai_acting:
+		return {}
+	if replay.is_empty() or replay[-1]["lord"] != lord_id:
+		# The first move of this lord's turn: keep the whole map as it stood (after their
+		# hiring and building), so playback starts from what they really had.
+		replay.append({"kind": "start", "lord": lord_id, "from": -1, "to": -1, "map": map_frame()})
+	return {"lord": lord_id, "from": src["id"], "to": dst["id"], "men": Battle.total(troops)}
+
+
+func _touched(rec: Dictionary) -> Dictionary:
+	var out := {}
+	for id in [rec["from"], rec["to"]]:
+		var p: Dictionary = provinces[id]
+		out[id] = [p["owner"], p["army"].duplicate(), p["castle"]]
+	out["capitals"] = lords.map(func(l): return l["capital"])
+	return out
+
+
+## What the map shows (owners, armies, castles, capitals), to rewind and replay rival turns.
+func map_frame() -> Dictionary:
+	var out := {}
+	for p in provinces:
+		out[p["id"]] = [p["owner"], p["army"].duplicate(), p["castle"]]
+	out["capitals"] = lords.map(func(l): return l["capital"])
+	return out
+
+
+## Puts a frame (whole or partial) from map_frame() back on the map.
+func apply_frame(f: Dictionary) -> void:
+	for k in f:
+		if k is String:
+			continue
+		var p: Dictionary = provinces[k]
+		p["owner"] = f[k][0]
+		p["army"] = f[k][1].duplicate()
+		p["castle"] = f[k][2]
+	if f.has("capitals"):
+		for i in mini(lords.size(), f["capitals"].size()):
+			lords[i]["capital"] = f["capitals"][i]
 	state_changed.emit()
 
 
@@ -426,6 +493,8 @@ func _check_victory() -> void:
 ## Ends the current lord's turn and runs AI lords until a human must act.
 ## Returns the id of the next human lord, or -1 if the game ended.
 func end_turn() -> int:
+	replay.clear()
+	_pending_attack = {}
 	_advance_index()
 	return _run_from_current()
 
@@ -446,10 +515,12 @@ func _run_from_current() -> int:
 			state_changed.emit()
 			return current
 		Heroes.ai_turn(current)
+		_ai_acting = current
 		if lord.get("legacy_ai", false):
 			load("res://tests/ai_legacy.gd").take_turn(current)
 		else:
 			AI.take_turn(current)
+		_ai_acting = -1
 		_check_victory()
 		if winner != -1:
 			state_changed.emit()

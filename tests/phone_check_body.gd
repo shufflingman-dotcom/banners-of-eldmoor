@@ -139,6 +139,21 @@ func _run() -> void:
 		await _check(main, slug, "battle_end", dev)
 		for c in gs.modal_layer.get_children():
 			c.free()
+		await _frames()
+		# Watching the rival lords: a made-up attack on one of our lands, held there.
+		var mine: Dictionary = Game.provinces[Game.lords[0]["capital"]]
+		var from_id: int = mine["neighbors"][0]
+		var fr := Game.map_frame()
+		var recs := [{"kind": "start", "lord": 1, "from": -1, "to": -1, "map": fr},
+			{"kind": "attack", "lord": 1, "from": from_id, "to": mine["id"], "men": 1234, "defender": 0, "won": false, "lost": 300, "after": {}}]
+		var tr := TurnReplay.new(gs.map_view, recs, fr)
+		gs.modal_layer.add_child(tr)
+		await create_timer(1.6).timeout
+		await _check(main, slug, "rival_turn", dev)
+		if is_instance_valid(tr):
+			tr._skip()
+		for c in gs.modal_layer.get_children():
+			c.free()
 		main.queue_free()
 		await _frames()
 	report.append("")

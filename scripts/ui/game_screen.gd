@@ -21,6 +21,7 @@ var _target_layer: Control  # a tappable "Attack" / "March" button on each land 
 var _target_btns := {}  # province id -> Button
 var _dirty := true
 var _over_shown := false
+var _replaying := false  # the rival lords' turns are playing on the map
 
 
 func _ready() -> void:
@@ -158,7 +159,7 @@ func _refresh() -> void:
 	map_view.refresh()
 	_build_target_buttons()
 	_fill_card()
-	guide_btn.visible = not guide.visible
+	guide_btn.visible = not guide.visible and not _replaying
 	sidebar.visible = not guide.visible  # covered anyway; keeps it out of touch hit-tests
 	if guide.visible:
 		guide.refresh()
@@ -724,7 +725,7 @@ func _start_tutorial() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
 		return
-	var busy := modal_layer.get_child_count() > 0
+	var busy := modal_layer.get_children().any(func(c): return not (c is Confetti))
 	if event.is_action_pressed("open_menu"):
 		if busy:
 			return  # dialogs close with their own buttons
@@ -766,9 +767,32 @@ func _request_end_turn() -> void:
 
 
 func _end_turn() -> void:
+	if _replaying:
+		return
 	_cancel_move()
 	selected = -1
+	var watch := Settings.watch_enemy_turns
+	Game.record_ai_turns = watch
 	var next := Game.end_turn()
+	Game.record_ai_turns = false
+	var recs := Game.replay.duplicate()
+	Game.replay.clear()
+	if watch and recs.any(func(r): return r["kind"] != "start"):
+		# Watch the other lords move before our turn begins (Skip jumps to the end).
+		_replaying = true
+		close_guide()
+		map_view.input_enabled = false
+		var tr := TurnReplay.new(map_view, recs, Game.map_frame())
+		modal_layer.add_child(tr)
+		tr.finished.connect(func():
+			_replaying = false
+			map_view.input_enabled = true
+			_after_rivals(next))
+		return
+	_after_rivals(next)
+
+
+func _after_rivals(next: int) -> void:
 	if next < 0:
 		_check_game_over()
 		return
@@ -827,6 +851,8 @@ func _check_game_over() -> void:
 	var v: VBoxContainer = m[1]
 	Sound.play("victory" if Game.winner >= 0 and not Game.is_ai(Game.winner) else "defeat")
 	Sound.duck_music(5.0)
+	if Game.winner >= 0 and not Game.is_ai(Game.winner):
+		Confetti.burst(modal_layer, 1.5)
 	if Game.winner >= 0:
 		var l: Dictionary = Game.lords[Game.winner]
 		v.add_child(Banner.new(l["color"], Data.faction(l["faction"])["emblem"], 80))
@@ -841,6 +867,8 @@ func _campaign_over() -> void:
 	var ch := Campaign.chapter(int(Game.campaign["chapter"]))
 	var won := Game.winner == 0
 	Sound.play("victory" if won else "defeat")
+	if won:
+		Confetti.burst(modal_layer, 1.5)
 	var m := _modal(ch["title"], 640, Callable(), false)
 	var v: VBoxContainer = m[1]
 	var l: Dictionary = Game.lords[0]
