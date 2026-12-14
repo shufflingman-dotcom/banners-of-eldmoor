@@ -11,6 +11,8 @@ var card_box: VBoxContainer
 var mode_bar: PanelContainer
 var mode_lbl: Label
 var modal_layer: Control
+var guide: TurnGuide
+var guide_btn: Button
 
 var selected := -1
 var move_mode := false
@@ -28,7 +30,8 @@ func _ready() -> void:
 	var hero_marks := HeroOverlay.new()
 	hero_marks.view = map_view
 	map_view.add_child(hero_marks)
-	if not Tutorial.is_done() and Game.human_count() == 1:
+	_build_guide()
+	if not Tutorial.is_done() and Game.human_count() == 1 and not Settings.guided_turns:
 		_start_tutorial()
 	modal_layer = Control.new()
 	modal_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -86,6 +89,34 @@ func _build_zoom_buttons() -> void:
 	box.add_child(UIKit.button("-", func(): map_view.zoom_step(1.0 / 1.6), 60, 60))
 
 
+## The full-screen Hire > Build > March guide, plus the map button that reopens it.
+func _build_guide() -> void:
+	guide_btn = UIKit.button("Turn Guide", func(): open_guide(0), 150, 56)
+	guide_btn.anchor_left = 1.0
+	guide_btn.anchor_right = 1.0
+	guide_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	guide_btn.offset_right = -10
+	guide_btn.offset_top = 10
+	add_child(guide_btn)
+	guide = TurnGuide.new()
+	guide.gs = self
+	guide.visible = false
+	add_child(guide)
+
+
+func open_guide(at := 0) -> void:
+	_cancel_move()
+	guide.open(at)
+	map_view.input_enabled = false
+	_dirty = true
+
+
+func close_guide() -> void:
+	guide.visible = false
+	map_view.input_enabled = true
+	_dirty = true
+
+
 func _build_mode_bar() -> void:
 	mode_bar = PanelContainer.new()
 	mode_bar.anchor_left = 0.5
@@ -114,6 +145,12 @@ func _refresh() -> void:
 	map_view.targets = _move_targets() if move_mode else []
 	map_view.refresh()
 	_fill_card()
+	guide_btn.visible = not guide.visible
+	sidebar.visible = not guide.visible  # covered anyway; keeps it out of touch hit-tests
+	if guide.visible:
+		guide.refresh()
+	if is_instance_valid(tutorial):
+		tutorial.visible = not guide.visible
 
 
 func _fill_card() -> void:
@@ -234,7 +271,7 @@ func _modal(title: String, width := 560) -> Array:
 
 func _close(back: Control) -> void:
 	back.queue_free()
-	map_view.input_enabled = true
+	map_view.input_enabled = not guide.visible
 	_dirty = true
 
 
@@ -278,10 +315,16 @@ func _show_sell() -> void:
 
 func _show_hire() -> void:
 	var p: Dictionary = Game.provinces[selected]
+	var m := _modal("Hire Troops — %s" % p["name"], 720)
+	fill_hire(m[1], p, func(): _close(m[0]), func(): _close(m[0]))
+
+
+## Builds the hire controls for province `p` into `v`. `done` runs after a
+## hire; `cancel` (if valid) adds a Cancel button. Shared by the Hire dialog
+## and the turn guide.
+func fill_hire(v: VBoxContainer, p: Dictionary, done: Callable, cancel := Callable()) -> void:
 	var lord := _me()
 	var fid: String = lord["faction"]
-	var m := _modal("Hire Troops — %s" % p["name"], 720)
-	var v: VBoxContainer = m[1]
 	var info := UIKit.label("", 18, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
 	v.add_child(info)
 	var counters := {}
@@ -326,13 +369,14 @@ func _show_hire() -> void:
 	var btns := HBoxContainer.new()
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(btns)
-	btns.add_child(UIKit.button("Cancel", func(): _close(m[0]), 160))
+	if cancel.is_valid():
+		btns.add_child(UIKit.button("Cancel", cancel, 160))
 	hire_btn.pressed.connect(func():
 		Sound.play("hire")
 		for uid in counters:
 			if counters[uid].value > 0:
 				Game.hire(p, uid, counters[uid].value)
-		_close(m[0]))
+		done.call())
 	btns.add_child(hire_btn)
 
 
@@ -344,7 +388,12 @@ func _wrap(l: Label) -> Label:
 func _show_build() -> void:
 	var p: Dictionary = Game.provinces[selected]
 	var m := _modal("Fortify %s" % p["name"])
-	var v: VBoxContainer = m[1]
+	fill_build(m[1], p, func(): _close(m[0]))
+	m[1].add_child(UIKit.button("Close", func(): _close(m[0])))
+
+
+## Builds the castle-upgrade controls for `p` into `v`; `done` runs after building.
+func fill_build(v: VBoxContainer, p: Dictionary, done: Callable) -> void:
 	var cur: Dictionary = Data.CASTLES[p["castle"]]
 	v.add_child(UIKit.label("Current defences: %s" % ("none" if p["castle"] == 0 else cur["name"]), 20))
 	if p["castle"] >= Data.CASTLES.size() - 1:
@@ -358,10 +407,9 @@ func _show_build() -> void:
 		var b := UIKit.button("Build", func():
 			if Game.build(p):
 				Sound.play("build")
-			_close(m[0]), 200)
+			done.call(), 200)
 		b.disabled = not Game.can_build(p)
 		v.add_child(b)
-	v.add_child(UIKit.button("Close", func(): _close(m[0])))
 
 
 func _show_move_dialog(target: int) -> void:
@@ -423,7 +471,7 @@ func _run_battle(b: Battle) -> void:
 	var bs := BattleScreen.new(b)
 	modal_layer.add_child(bs)
 	bs.done.connect(func(bt):
-		map_view.input_enabled = true
+		map_view.input_enabled = not guide.visible
 		Game.conclude_battle(bt)
 		selected = bt.province_id
 		_dirty = true
@@ -551,6 +599,7 @@ func _show_menu() -> void:
 	v.add_child(UIKit.button("Settings", func(): SettingsMenu.open(modal_layer)))
 	v.add_child(UIKit.button("Show Tutorial", func():
 		_close(m[0])
+		close_guide()
 		_start_tutorial()))
 	v.add_child(UIKit.button("Quit to Title", func(): main.show_title()))
 	v.add_child(UIKit.button("Back to Game", func(): _close(m[0])))
@@ -634,6 +683,10 @@ func _begin_human_turn(first: bool) -> void:
 		_check_game_over()
 		return
 	map_view.focus_on(_me()["capital"])
+	if Settings.guided_turns:
+		open_guide(0)  # dialogs (news, events) sit on top until dismissed
+	else:
+		close_guide()
 	Sound.play("turn")
 	var news := Game.chronicle.duplicate()
 	Game.chronicle.clear()
@@ -668,6 +721,7 @@ func _check_game_over() -> void:
 	if Game.winner == -1 or _over_shown:
 		return
 	_over_shown = true
+	close_guide()
 	if not Game.campaign.is_empty():
 		_campaign_over()
 		return

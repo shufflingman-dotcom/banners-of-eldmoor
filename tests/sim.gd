@@ -29,6 +29,45 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var gs = main.ui_root.get_child(main.ui_root.get_child_count() - 1)
+	# Guided turn: opens at Hire, walks Build and March, and hiring through it works.
+	var settings = root.get_node("Settings")
+	if settings.guided_turns and not gs.guide.visible:
+		push_error("turn guide did not open at the start of the turn")
+	gs.open_guide(0)
+	await process_frame
+	var g = gs.guide
+	var men_before: int = game.lord_men(0)
+	var gold_before: int = game.lords[0]["gold"]
+	var hire_btn = null
+	for btn in g._body.find_children("*", "Button", true, false):
+		if btn.text == "Max":
+			btn.pressed.emit()  # max of the first unit only
+			break
+	for btn in g._body.find_children("*", "Button", true, false):
+		if btn.text == "Hire":
+			hire_btn = btn
+	if hire_btn and not hire_btn.disabled:
+		hire_btn.pressed.emit()
+	await process_frame
+	await process_frame
+	print("guide hire: men %d -> %d, gold %d -> %d" % [men_before, game.lord_men(0), gold_before, game.lords[0]["gold"]])
+	if game.lord_men(0) <= men_before:
+		push_error("hiring through the turn guide did nothing")
+	g.next()
+	await process_frame
+	g.next()
+	await process_frame
+	var attack_btns = g._body.find_children("*", "Button", true, false).filter(func(x): return x.text.begins_with("⚔"))
+	print("guide march: %d attack choices, strip %d" % [attack_btns.size(), g._strip.get_child_count()])
+	if attack_btns.is_empty():
+		push_error("turn guide shows no attack targets")
+	g.next()
+	await process_frame
+	print("guide end step: ", g.step, " next button '", g._next_btn.text, "'")
+	g.back()
+	gs.close_guide()
+	if not gs.map_view.input_enabled:
+		push_error("map input stays off after closing the guide")
 	# Tutorial: step 2 waits for the capital to be selected.
 	gs._start_tutorial()
 	await process_frame
