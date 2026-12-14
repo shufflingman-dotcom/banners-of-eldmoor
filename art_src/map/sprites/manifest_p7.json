@@ -1,0 +1,222 @@
+{
+  "house_men_1.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_men_2.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_elves_1.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_elves_2.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_darkelves_1.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_darkelves_2.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_goblins_1.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_goblins_2.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_barbarians_1.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_barbarians_2.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "castle_keep_men.png": {
+    "size_px": [
+      1024,
+      1024
+    ],
+    "width_on_map": 26,
+    "ground_point": [
+      512.0,
+      960
+    ]
+  },
+  "castle_keep_elves.png": {
+    "size_px": [
+      1024,
+      1024
+    ],
+    "width_on_map": 26,
+    "ground_point": [
+      512.0,
+      960
+    ]
+  },
+  "castle_keep_darkelves.png": {
+    "size_px": [
+      1024,
+      1024
+    ],
+    "width_on_map": 26,
+    "ground_point": [
+      512.0,
+      960
+    ]
+  },
+  "castle_keep_goblins.png": {
+    "size_px": [
+      1024,
+      1024
+    ],
+    "width_on_map": 26,
+    "ground_point": [
+      512.0,
+      960
+    ]
+  },
+  "castle_keep_barbarians.png": {
+    "size_px": [
+      1024,
+      1024
+    ],
+    "width_on_map": 26,
+    "ground_point": [
+      512.0,
+      960
+    ]
+  },
+  "villager_men_1.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "villager_elves_1.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "villager_darkelves_1.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "villager_goblins_1.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "villager_barbarians_1.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  }
+}

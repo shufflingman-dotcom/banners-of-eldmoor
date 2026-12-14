@@ -77,15 +77,21 @@ static func has(base: String) -> bool:
 
 
 ## Draws a sprite standing on `foot`, scaled to `width` map units.
-static func draw(ci: CanvasItem, tex: Texture2D, foot: Vector2, width: float, flip := false, tint := Color.WHITE) -> void:
-	var h := width * tex.get_height() / float(tex.get_width())
+## `region` (in texture pixels) picks one frame of a sheet; empty = the whole texture.
+static func draw(ci: CanvasItem, tex: Texture2D, foot: Vector2, width: float, flip := false, tint := Color.WHITE, region := Rect2()) -> void:
+	var src := region if region.has_area() else Rect2(Vector2.ZERO, tex.get_size())
+	var h := width * src.size.y / src.size.x
 	var r := Rect2(foot - Vector2(width * 0.5, h * FOOT_V), Vector2(width, h))
 	if flip:
 		ci.draw_set_transform(Vector2(foot.x * 2.0, 0.0), 0.0, Vector2(-1, 1))
-		ci.draw_texture_rect(tex, r, false, tint)
+	ci.draw_texture_rect_region(tex, r, src, tint)
+	if flip:
 		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	else:
-		ci.draw_texture_rect(tex, r, false, tint)
+
+
+## True if the race has its own painted version of a sprite (e.g. house_elves_1).
+static func has_race(base: String, race: String) -> bool:
+	return race != "" and not _numbered(base + "_" + race).is_empty()
 
 
 ## A seamless ground tile with mipmaps (Ollie's painted one if supplied, else the generated one).

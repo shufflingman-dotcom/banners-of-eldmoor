@@ -94,6 +94,12 @@ func _village(pid: int) -> Dictionary:
 			var q := c + Vector2(cos(a), sin(a)) * rng.randf_range(22.0, 40.0)
 			if inside.call(q):
 				v["mill"] = q
+				# A mill by a river or lake is a watermill.
+				v["mill_water"] = false
+				for k in 8:
+					var dir := Vector2.RIGHT.rotated(k * TAU / 8.0)
+					if view.is_water_art(q + dir * 5.0) or view.is_water_art(q + dir * 8.0):
+						v["mill_water"] = true
 				break
 	# Crisp trees around the village for close-up views.
 	var tree_n := {"forest": 70, "plains": 18, "hills": 22, "marsh": 14, "mountains": 10}[p["terrain"]] as int
@@ -119,7 +125,19 @@ func _village(pid: int) -> Dictionary:
 			clear = false
 		if clear:
 			v["trees"].append({"pos": q, "s": rng.randf_range(0.8, 1.3), "kind": 0 if p["terrain"] in ["forest", "mountains"] and rng.randf() < 0.7 else 1, "ph": rng.randf() * TAU})
-	v["trees"].sort_custom(func(x, y): return x["pos"].y < y["pos"].y)
+	_add_deco(v, p, rng, inside)
+	# Everything that stands up, sorted top to bottom so nearer things overlap farther ones.
+	var stand: Array = []
+	for h in v["houses"]:
+		stand.append({"y": h["pos"].y, "kind": 0, "item": h})
+	v["houses_sorted"] = stand.duplicate()
+	v["houses_sorted"].sort_custom(func(x, y): return x["y"] < y["y"])
+	for tr in v["trees"]:
+		stand.append({"y": tr["pos"].y, "kind": 1, "item": tr})
+	for d in v["deco"]:
+		stand.append({"y": d["pos"].y, "kind": 2, "item": d})
+	stand.sort_custom(func(x, y): return x["y"] < y["y"])
+	v["stand"] = stand
 	# Villagers walking between houses, plaza, fields and pastures.
 	var spots: Array = [v["plaza"]]
 	for h in v["houses"]:
@@ -180,21 +198,19 @@ func _draw_village(p: Dictionary, v: Dictionary, a: float, life: float) -> void:
 	for ps in v["pastures"]:
 		_draw_pasture(ps, a, life)
 	if v["mill"] != null:
-		_draw_mill(v["mill"], a)
-	# Houses sorted top to bottom so nearer ones overlap.
-	var hs: Array = v["houses"].duplicate()
-	hs.sort_custom(func(x, y): return x["pos"].y < y["pos"].y)
-	for h in hs:
-		_draw_house(h, _roof_colour(p["owner"], h["tone"]), a, life, race)
-	if life > 0.0:
-		for tr in v["trees"]:
-			_draw_tree(tr, life)
+		_draw_mill(v["mill"], a, v.get("mill_water", false))
+	# Houses, trees and props sorted top to bottom (trees and props only up close).
+	for e in (v["stand"] if life > 0.0 else v["houses_sorted"]):
+		match e["kind"]:
+			0: _draw_house(e["item"], _roof_colour(p["owner"], e["item"]["tone"]), a, life, race)
+			1: _draw_tree(e["item"], life)
+			2: _draw_deco(e["item"], life)
 	if life <= 0.0:
 		return
 	for s in v["smoke"]:
 		_draw_smoke(s, life)
 	for w in v["walkers"]:
-		_draw_walker(w, life)
+		_draw_walker(w, life, race)
 
 
 const FIELD_TEX := {"wheat": "ground_wheat", "green": "ground_crops", "furrow": "ground_ploughed", "flax": "ground_crops"}
@@ -237,7 +253,8 @@ func _draw_field(f: Dictionary, a: float) -> void:
 func _draw_pasture(ps: Dictionary, a: float, life: float) -> void:
 	var c: Vector2 = ps["pos"]
 	var r: float = ps["r"]
-	draw_circle(c, r, Color(0.48, 0.70, 0.30, 0.45 * a))
+	if not MapArt.has("fence_across"):
+		draw_circle(c, r, Color(0.48, 0.70, 0.30, 0.45 * a))
 	# Fence: posts and rails.
 	var pts := PackedVector2Array()
 	for i in 25:
@@ -338,6 +355,8 @@ func _draw_house(h: Dictionary, roof: Color, a: float, life: float, race := "") 
 	var w: float = h["w"]
 	var seed := int(p.x * 13.0 + p.y * 7.0)
 	var kind := "house" if h["tone"] < 0.6 else ("house_stone" if h["tone"] < 0.85 else "cottage")
+	if MapArt.has_race("house", race) and h["tone"] < 0.8:
+		kind = "house"  # races with their own painted houses mostly build those
 	var tex := MapArt.pick(kind, seed, race)
 	if tex == null:
 		tex = MapArt.pick("house", seed, race)
@@ -415,8 +434,12 @@ func _draw_smoke(at: Vector2, a: float) -> void:
 		draw_circle(pos, 0.6 + u * 1.8, Color(0.85, 0.83, 0.78, (1.0 - u) * 0.45 * a))
 
 
-func _draw_mill(q: Vector2, a: float) -> void:
-	var painted := MapArt.pick("windmill", int(q.x))
+func _draw_mill(q: Vector2, a: float, by_water := false) -> void:
+	var painted := MapArt.pick("watermill", int(q.x)) if by_water else null
+	if painted:
+		MapArt.draw(self, painted, q, 14.0, false, Color(1, 1, 1, a))
+		return
+	painted = MapArt.pick("windmill", int(q.x))
 	if painted:
 		MapArt.draw(self, painted, q, 8.0, false, Color(1, 1, 1, a))
 		return
@@ -433,8 +456,11 @@ func _draw_mill(q: Vector2, a: float) -> void:
 	draw_circle(hub, 0.5, Color(0.25, 0.18, 0.1, a))
 
 
-func _draw_walker(w: Dictionary, a: float) -> void:
-	var villager := MapArt.pick("villager", int(w["a"].x * 31.0 + w["b"].y * 17.0))
+func _draw_walker(w: Dictionary, a: float, race := "") -> void:
+	var wseed := int(w["a"].x * 31.0 + w["b"].y * 17.0)
+	# Half the villagers wear their race's look where it's painted.
+	var villager := MapArt.pick("villager", wseed, race if wseed % 2 == 0 else "")
+	var walk_sheet := MapArt.pick("villager_1_walk", 0) if wseed % 5 == 0 else null
 	# Walk from a to b and back, with a short pause at each end.
 	var cyc := fmod(w["phase"] + t * w["speed"], 1.0)
 	var u: float
@@ -450,8 +476,14 @@ func _draw_walker(w: Dictionary, a: float) -> void:
 	var pos: Vector2 = w["a"].lerp(w["b"], u)
 	var moving := (cyc < 0.42) or (cyc > 0.5 and cyc < 0.92)
 	var step := sin(t * 9.0 + w["phase"] * 20.0) if moving else 0.0
+	var going_left: bool = (w["b"].x < w["a"].x) == (cyc < 0.5)
+	if walk_sheet:
+		# Four-frame painted walk cycle at about 6 fps; first frame when standing.
+		var fw := walk_sheet.get_width() / 4.0
+		var frame := int(t * 6.0 + w["phase"] * 4.0) % 4 if moving else 0
+		MapArt.draw(self, walk_sheet, pos, 1.4, going_left, Color(1, 1, 1, a), Rect2(frame * fw, 0, fw, walk_sheet.get_height()))
+		return
 	if villager:
-		var going_left: bool = (w["b"].x < w["a"].x) == (cyc < 0.5)
 		MapArt.draw(self, villager, pos + Vector2(0, -absf(step) * 0.15), 1.4, going_left, Color(1, 1, 1, a))
 		return
 	draw_circle(pos + Vector2(0.3, 0.2), 0.6, Color(0, 0, 0, 0.25 * a))
@@ -463,3 +495,82 @@ func _draw_walker(w: Dictionary, a: float) -> void:
 	draw_circle(pos + Vector2(0, -2.2), 0.42, Color(0.92, 0.76, 0.6, a))
 	if w["carry"]:
 		draw_rect(Rect2(pos + Vector2(0.4, -1.6), Vector2(0.7, 0.6)), Color(0.6, 0.45, 0.25, a))
+
+
+# ------------------------------------------------------------ painted props
+
+const DECO_W := {"rock": 4.0, "coast_rock": 10.0, "bush": 3.0, "flowers": 2.0, "reeds": 2.0,
+	"market_stall": 5.0, "cart_1": 4.0, "well_1": 3.0, "props": 2.0}
+const DECO_COUNT := {
+	"plains": {"rock": 3, "bush": 8, "flowers": 14},
+	"forest": {"rock": 4, "bush": 8, "flowers": 4},
+	"hills": {"rock": 10, "bush": 6, "flowers": 6},
+	"mountains": {"rock": 16, "bush": 3, "flowers": 2},
+	"marsh": {"rock": 2, "bush": 4, "flowers": 3, "reeds": 16},
+}
+
+
+## Painted props: rocks, bushes, flowers and reeds in the countryside, a little market by
+## the castle, and rocks along the shore. Only drawn when Ollie's art for them is present.
+func _add_deco(v: Dictionary, p: Dictionary, rng: RandomNumberGenerator, inside: Callable) -> void:
+	var c: Vector2 = p["center"]
+	var deco: Array = []
+	var clear := func(q: Vector2, gap: float) -> bool:
+		for h in v["houses"]:
+			if h["pos"].distance_to(q) < 4.5 + gap:
+				return false
+		for f in v["fields"]:
+			if f["pos"].distance_to(q) < f["size"].x * 0.6:
+				return false
+		for ps in v["pastures"]:
+			if ps["pos"].distance_to(q) < ps["r"] + 1.5:
+				return false
+		if v["mill"] != null and v["mill"].distance_to(q) < 7.0:
+			return false
+		for d in deco:
+			if d["pos"].distance_to(q) < gap:
+				return false
+		return true
+	for base in DECO_COUNT[p["terrain"]]:
+		var want: int = DECO_COUNT[p["terrain"]][base]
+		var tries := 0
+		var placed := 0
+		while placed < want and tries < want * 10:
+			tries += 1
+			var a := rng.randf() * TAU
+			var q := c + Vector2(cos(a), sin(a)) * rng.randf_range(15.0, 62.0)
+			if inside.call(q) and clear.call(q, 2.0) and q.distance_to(c) > 14.0:
+				deco.append({"pos": q, "base": base, "w": DECO_W[base] * rng.randf_range(0.85, 1.15), "seed": rng.randi()})
+				placed += 1
+	# Market square below the castle: stalls, a well, a cart and a few barrels and sacks.
+	var market := [["market_stall", Vector2(-9, 11)], ["market_stall", Vector2(9, 12)], ["well_1", Vector2(0, 15)],
+		["cart_1", Vector2(-14, 16)], ["props", Vector2(-5, 13)], ["props", Vector2(5, 14)], ["props", Vector2(13, 8)]]
+	if p["pop"] > 60:
+		for m in market:
+			var q: Vector2 = c + m[1]
+			if inside.call(q) and clear.call(q, 1.5):
+				deco.append({"pos": q, "base": m[0], "w": DECO_W[m[0]], "seed": rng.randi()})
+	# Rocks where the land meets the sea.
+	var coast := 0
+	for k in 28:
+		if coast >= 5:
+			break
+		var dir := Vector2.RIGHT.rotated(k * TAU / 28.0 + rng.randf() * 0.1)
+		var last_land := Vector2.INF
+		for step in range(14, 66, 3):
+			var q := c + dir * step
+			if view.is_water_art(q):
+				if last_land != Vector2.INF and rng.randf() < 0.45 and view.province_at(q) <= 0:
+					deco.append({"pos": last_land + dir * 1.5, "base": "coast_rock", "w": DECO_W["coast_rock"] * rng.randf_range(0.7, 1.0), "seed": rng.randi()})
+					coast += 1
+				break
+			if view.province_at(q) != p["id"]:
+				break
+			last_land = q
+	v["deco"] = deco
+
+
+func _draw_deco(d: Dictionary, a: float) -> void:
+	var tex := MapArt.pick(d["base"], d["seed"])
+	if tex:
+		MapArt.draw(self, tex, d["pos"], d["w"], false, Color(1, 1, 1, a))
