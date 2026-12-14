@@ -194,65 +194,8 @@ while len(pnames) < P:
     if n not in names and len(n) <= 12:
         names.add(n); pnames.append(n)
 
-# ---- render terrain art
-img = np.zeros((H, W, 3))
-# water
-depth = ndimage.distance_transform_edt(~land)
-shallow = np.array([70, 120, 170]) / 255; deep = np.array([28, 55, 105]) / 255
-tw = np.clip(depth / 90.0, 0, 1)[..., None]
-img[:] = shallow * (1 - tw) + deep * tw
-waves = (np.sin(yy * 0.22 + fractal([64, 16], [1, .3]) * 4) > 0.97) & (depth > 10) & (fractal([48],[1]) > 0.3)
-img[waves] = img[waves] * 0.9 + 0.1 * np.array([0.6, 0.75, 0.9])
-# land colours by province terrain with per-pixel variation
-pal = {"plains": (118, 150, 70), "forest": (58, 100, 48), "hills": (140, 130, 80),
-       "mountains": (130, 112, 92), "marsh": (90, 115, 85)}
-pcol = np.array([pal[k] for k in kinds] + [(0, 0, 0)]) / 255.0
-lc = pcol[pid]  # pid -1 indexes last row
-detail = fractal([16, 4], [1, .5])
-lc = lc * (1 + 0.07 * detail[..., None])
-# hillshade from elevation
-sh = ndimage.gaussian_filter(elev, 2)
-gx = np.gradient(sh, axis=1); gy = np.gradient(sh, axis=0)
-shade = np.clip(1 + (-gx - gy) * 6, 0.6, 1.35)
-kind_arr = np.array(kinds + ["none"])[pid]
-relief = np.where(np.isin(kind_arr, ["mountains", "hills"]), 1.0, 0.35)
-lc = lc * (1 + (shade[..., None] - 1) * relief[..., None])
-img = np.where(land[..., None], lc, img)
-# coastline sand
-coast = land & (dist_coast < 3)
-img[coast] = img[coast] * 0.5 + 0.5 * np.array([0.85, 0.8, 0.6])
-
-def stamp_tree(x, y, s):
-    for dy in range(-s, s + 1):
-        for dx in range(-s, s + 1):
-            if dx * dx + dy * dy <= s * s:
-                X, Y = x + dx, y + dy
-                if 0 <= X < W and 0 <= Y < H and land[Y, X]:
-                    g = 0.75 if dx + dy < 0 else 0.5
-                    img[Y, X] = np.array([30, 70, 30]) / 255 * (g + 0.5)
-def stamp_mtn(x, y, s):
-    for dy in range(0, s + 1):
-        half = dy * 0.9
-        for dx in range(int(-half), int(half) + 1):
-            X, Y = x + dx, y - s + dy
-            if 0 <= X < W and 0 <= Y < H and land[Y, X]:
-                img[Y, X] = (np.array([220, 215, 205]) if dy < s * 0.3 else (np.array([150, 130, 110]) if dx < 0 else np.array([95, 80, 65]))) / 255
-for k in range(P):
-    ys, xs = np.nonzero(pid == k)
-    kd = kinds[k]
-    cnt = {"forest": len(xs) // 120, "mountains": len(xs) // 900, "hills": len(xs) // 2500, "plains": len(xs) // 3000, "marsh": 0}[kd]
-    sel = rng.choice(len(xs), min(cnt, len(xs)), replace=False)
-    for j in sel:
-        x, y = xs[j], ys[j]
-        if dist_coast[y, x] < 8: continue
-        if kd == "forest" or kd == "plains": stamp_tree(x, y, 3)
-        else: stamp_mtn(x, y, 14 if kd == "mountains" else 8)
-    if kd == "marsh":
-        for j in rng.choice(len(xs), len(xs) // 400, replace=False):
-            x, y = xs[j], ys[j]
-            img[y, max(0, x - 4):x + 4] = np.array([60, 90, 110]) / 255
-
-Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(f"{OUT}/assets/map/terrain.png", optimize=True)
+from render import render_terrain
+render_terrain(OUT, W, H, land, pid, kinds, elev, moist, dist_coast, fractal)
 idimg = np.zeros((H, W, 3), dtype=np.uint8)
 idimg[..., 0] = np.where(pid >= 0, pid + 1, 0)
 Image.fromarray(idimg).save(f"{OUT}/assets/map/province_ids.png", optimize=True)
