@@ -195,7 +195,12 @@ while len(pnames) < P:
         names.add(n); pnames.append(n)
 
 from render import render_terrain
-render_terrain(OUT, W, H, land, pid, kinds, elev, moist, dist_coast, fractal)
+res = render_terrain(OUT, W, H, land, pid, kinds, elev, moist, dist_coast, fractal)
+import os
+if os.environ.get("ELDMOOR_HD"):
+    # Painted world map built from Ollie's painted textures and sprites (see render_hd.py).
+    from render_hd import render_hd
+    render_hd(OUT, W, H, land, pid, kinds, elev, moist, dist_coast, res["riv"])
 idimg = np.zeros((H, W, 3), dtype=np.uint8)
 idimg[..., 0] = np.where(pid >= 0, pid + 1, 0)
 Image.fromarray(idimg).save(f"{OUT}/assets/map/province_ids.png", optimize=True)

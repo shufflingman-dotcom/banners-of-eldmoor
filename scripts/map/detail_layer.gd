@@ -21,9 +21,25 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
+## Ollie asked for the small animations to be off (walking folk, wandering animals, smoke):
+## everything stands still as a painted scene, and the layer only redraws when the camera moves.
+const SMALL_ANIMATIONS := false
+
+var _last_cam := Vector3.INF
+var _since_redraw := 0.0
+
+
 func _process(delta: float) -> void:
-	t += delta
-	if view.camera.zoom.x >= ROAD_ZOOM:
+	_since_redraw += delta
+	if SMALL_ANIMATIONS and view.camera.zoom.x >= ROAD_ZOOM:
+		t += delta
+		queue_redraw()
+		return
+	# Redraw when the camera moves, and now and then for owner changes (roof colours, race art).
+	var cam := Vector3(view.camera.position.x, view.camera.position.y, view.camera.zoom.x)
+	if cam != _last_cam or _since_redraw > 0.5:
+		_last_cam = cam
+		_since_redraw = 0.0
 		queue_redraw()
 
 
@@ -207,8 +223,9 @@ func _draw_village(p: Dictionary, v: Dictionary, a: float, life: float) -> void:
 			2: _draw_deco(e["item"], life)
 	if life <= 0.0:
 		return
-	for s in v["smoke"]:
-		_draw_smoke(s, life)
+	if SMALL_ANIMATIONS:
+		for s in v["smoke"]:
+			_draw_smoke(s, life)
 	for w in v["walkers"]:
 		_draw_walker(w, life, race)
 

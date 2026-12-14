@@ -41,6 +41,66 @@ float water_at(vec2 uv) {
 	return mix(mix(w00, w10, f.x), mix(w01, w11, f.x), f.y);
 }
 
+// Share of the 4 nearest texels (bilinear weights, land only) that belong to province `id`.
+// Its 0.5 contour is a smooth curve, so borders drawn from it have no pixel steps.
+float same_frac(vec2 uv, int id) {
+	vec2 tc = uv * map_px - 0.5;
+	ivec2 i0 = ivec2(floor(tc));
+	vec2 f = fract(tc);
+	float wts[4] = float[4]((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+	ivec2 offs[4] = ivec2[4](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 1));
+	float same = 0.0;
+	float total = 0.0;
+	for (int k = 0; k < 4; k++) {
+		int t = int(round(texelFetch(id_map, i0 + offs[k], 0).r * 255.0));
+		if (t != 0) {
+			total += wts[k];
+			if (t == id) { same += wts[k]; }
+		}
+	}
+	return total > 0.0 ? same / total : 1.0;
+}
+
+// Same idea for whole realms: share of nearby land owned by the lord with palette entry `pal`.
+float owner_frac(vec2 uv, vec4 pal) {
+	vec2 tc = uv * map_px - 0.5;
+	ivec2 i0 = ivec2(floor(tc));
+	vec2 f = fract(tc);
+	float wts[4] = float[4]((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+	ivec2 offs[4] = ivec2[4](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 1));
+	float same = 0.0;
+	float total = 0.0;
+	for (int k = 0; k < 4; k++) {
+		int t = int(round(texelFetch(id_map, i0 + offs[k], 0).r * 255.0));
+		if (t != 0) {
+			total += wts[k];
+			if (distance(texelFetch(owner_pal, ivec2(t, 0), 0), pal) < 0.01) { same += wts[k]; }
+		}
+	}
+	return total > 0.0 ? same / total : 1.0;
+}
+
+// The province holding most of the bilinear weight here: like the nearest texel, but its
+// boundaries follow smooth curves instead of pixel steps.
+int majority_id(vec2 uv) {
+	vec2 tc = uv * map_px - 0.5;
+	ivec2 i0 = ivec2(floor(tc));
+	vec2 f = fract(tc);
+	float wts[4] = float[4]((1.0 - f.x) * (1.0 - f.y), f.x * (1.0 - f.y), (1.0 - f.x) * f.y, f.x * f.y);
+	ivec2 offs[4] = ivec2[4](ivec2(0, 0), ivec2(1, 0), ivec2(0, 1), ivec2(1, 1));
+	int ids[4];
+	for (int k = 0; k < 4; k++) { ids[k] = int(round(texelFetch(id_map, i0 + offs[k], 0).r * 255.0)); }
+	int best = 0;
+	float best_w = -1.0;
+	for (int k = 0; k < 4; k++) {
+		if (ids[k] == 0) { continue; }
+		float w = 0.0;
+		for (int j = 0; j < 4; j++) { if (ids[j] == ids[k]) { w += wts[j]; } }
+		if (w > best_w) { best_w = w; best = ids[k]; }
+	}
+	return best;
+}
+
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
@@ -66,6 +126,10 @@ void fragment() {
 			if (n != 0) { id = n; }
 		}
 	}
+	if (zoom >= 2.5 && wm < 0.5) {
+		int mid = majority_id(UV);
+		if (mid != 0) { id = mid; }
+	}
 	if (wm >= 0.5 || id == 0) {
 		// Water: slow drifting glints, strongest in deep water.
 		float deep = clamp(1.0 - base.b * 1.3, 0.0, 1.0);
@@ -82,22 +146,39 @@ void fragment() {
 		if (owned) {
 			col = mix(col, col * 0.55 + pal.rgb * 0.6, tint);
 		}
-		bool edge = false;
+		float edge_a = 0.0;
 		float realm = 0.0;
 		vec2 dirs[8] = vec2[8](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(0.7, 0.7), vec2(-0.7, 0.7), vec2(0.7, -0.7), vec2(-0.7, -0.7));
-		for (int i = 0; i < 8; i++) {
-			int n = pid_at(UV + dirs[i] * px * 1.5 * clamp(1.5 / zoom, 0.12, 1.0));
-			if (n != id && n != 0) { edge = true; }
+		// Zoomed in, borders come from smooth contours; zoomed out the cheap test looks the same.
+		bool smooth_borders = zoom >= 2.5;
+		if (smooth_borders) {
+			float f = same_frac(UV, id);
+			edge_a = 1.0 - smoothstep(0.0, fwidth(f) * 1.5 + 0.02, abs(f - 0.5));
+		} else {
+			for (int i = 0; i < 8; i++) {
+				int n = pid_at(UV + dirs[i] * px * 1.5 * clamp(1.5 / zoom, 0.12, 1.0));
+				if (n != id && n != 0) { edge_a = 1.0; }
+			}
 		}
 		if (owned) {
 			// Soft glow inside a realm's outer border.
 			float gs = clamp(2.0 / zoom, 0.25, 1.0);
 			float radii[3] = float[3](3.0 * gs, 6.0 * gs, 10.0 * gs);
-			for (int r = 0; r < 3; r++) {
-				for (int i = 0; i < 8; i++) {
-					int n = pid_at(UV + dirs[i] * px * radii[r]);
-					if (n != id && n != 0 && distance(pal_of(n), pal) > 0.01) {
-						realm = max(realm, 1.0 - float(r) / 3.0);
+			if (smooth_borders) {
+				realm = max(realm, clamp((1.0 - owner_frac(UV, pal)) * 2.0, 0.0, 1.0));
+				for (int r = 0; r < 3; r++) {
+					for (int i = 0; i < 4; i++) {
+						float other = 1.0 - owner_frac(UV + dirs[i] * px * radii[r], pal);
+						realm = max(realm, clamp(other * 2.0, 0.0, 1.0) * (1.0 - float(r) / 3.0));
+					}
+				}
+			} else {
+				for (int r = 0; r < 3; r++) {
+					for (int i = 0; i < 8; i++) {
+						int n = pid_at(UV + dirs[i] * px * radii[r]);
+						if (n != id && n != 0 && distance(pal_of(n), pal) > 0.01) {
+							realm = max(realm, 1.0 - float(r) / 3.0);
+						}
 					}
 				}
 			}
@@ -139,19 +220,19 @@ void fragment() {
 			float g3 = vnoise(P * 0.8);
 			col *= 1.0 + close * ((g1 - 0.5) * 0.12 + (g2 - 0.5) * 0.10 + (g3 - 0.5) * 0.08);
 		}
-		if (edge) { col *= mix(0.7, 0.82, close); }
+		col *= mix(1.0, mix(0.7, 0.82, close), edge_a);
 		if (owned && realm > 0.0) {
 			col = mix(col, pal.rgb, 0.45 * realm);
-			if (realm > 0.9) { col = mix(col, pal.rgb * 0.85, 0.55); }
+			col = mix(col, pal.rgb * 0.85, 0.55 * smoothstep(0.8, 0.95, realm));
 		}
 		float pulse = 0.5 + 0.5 * sin(time_s * 4.0);
 		if (mk.r > 0.5) {
 			col = mix(col, vec3(1.0, 0.92, 0.55), 0.18 + 0.17 * pulse);
-			if (edge) { col = vec3(1.0, 0.95, 0.6); }
+			col = mix(col, vec3(1.0, 0.95, 0.6), edge_a);
 		}
 		if (mk.g > 0.5) {
 			col = mix(col, vec3(1.0, 0.97, 0.85), 0.12 + 0.08 * pulse);
-			if (edge) { col = mix(vec3(1.0, 0.85, 0.25), vec3(1.0), pulse * 0.5); }
+			col = mix(col, mix(vec3(1.0, 0.85, 0.25), vec3(1.0), pulse * 0.5), edge_a);
 		}
 		COLOR = vec4(col, 1.0);
 	}
