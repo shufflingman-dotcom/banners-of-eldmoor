@@ -21,6 +21,7 @@ var att_faction := ""
 var def_faction := ""
 var att_hero := -1  # index into Game.heroes, see heroes.gd
 var def_hero := -1
+var routed := {}  # defenders who fled the field at the end (for the battle view)
 
 
 func _init(a_lord: int, d_lord: int, prov: int, src: int, a_army: Dictionary, d_army: Dictionary, castle_level: int, terr: String) -> void:
@@ -177,6 +178,7 @@ func _check_end() -> void:
 	elif at < total(att_start) * 0.3 and Game.is_ai(attacker_lord):
 		_finish("defender")  # AI attacker loses heart
 	elif dt < total(def_start) * 0.15 and dt < at * 0.25:
+		routed = def.duplicate()
 		def.clear()
 		_finish("attacker")  # defenders rout
 
