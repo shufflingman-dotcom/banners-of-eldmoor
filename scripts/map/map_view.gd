@@ -47,6 +47,7 @@ func _ready() -> void:
 	marks_tex = ImageTexture.create_from_image(marks_image)
 	mat.set_shader_parameter("owner_pal", pal_tex)
 	mat.set_shader_parameter("marks", marks_tex)
+	_setup_ground(mat)
 	sprite.material = mat
 	add_child(sprite)
 	detail = DetailLayer.new()
@@ -54,6 +55,7 @@ func _ready() -> void:
 	add_child(detail)
 	overlay = MapOverlay.new()
 	overlay.view = self
+	overlay.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(overlay)
 	camera = Camera2D.new()
 	add_child(camera)
@@ -61,6 +63,23 @@ func _ready() -> void:
 	camera.zoom = Vector2.ONE * 0.6
 	camera.position = Game.map_size / 2
 	refresh()
+
+
+## Close-up ground tiles (painted ones from assets/map/ground/ win over the generated stand-ins).
+func _setup_ground(mat: ShaderMaterial) -> void:
+	var order := ["plains", "forest", "hills", "mountains", "marsh"]
+	var tp := Image.create(256, 1, false, Image.FORMAT_RGBA8)
+	for p in Game.provinces:
+		tp.set_pixel(p["id"] + 1, 0, Color((order.find(p["terrain"]) + 1) / 8.0, 0, 0, 1))
+	mat.set_shader_parameter("terrain_pal", ImageTexture.create_from_image(tp))
+	var all_there := true
+	for pair in [["g_grass", "ground_grass"], ["g_meadow", "ground_meadow"], ["g_forest", "ground_forest"], ["g_hills", "ground_hills"],
+			["g_rock", "ground_rock"], ["g_marsh", "ground_marsh"], ["g_sand", "ground_sand"]]:
+		var t := MapArt.ground(pair[1])
+		if t == null:
+			all_there = false
+		mat.set_shader_parameter(pair[0], t)
+	mat.set_shader_parameter("has_ground", all_there)
 
 
 func _process(delta: float) -> void:

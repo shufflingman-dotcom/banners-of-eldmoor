@@ -1,7 +1,6 @@
 class_name DetailLayer
 extends Node2D
 ## Close-up life on the map. Fades in as the camera zooms in:
-##   zoom > ~0.9  dirt roads between neighbouring provinces
 ##   zoom > ~1.6  villages: houses, fields, pastures, windmills
 ##   zoom > ~3    people walking, livestock grazing, chimney smoke
 ## Everything is generated once per province from a fixed seed, and drawn
@@ -14,11 +13,12 @@ const LIFE_ZOOM := 3.0
 var view: MapView
 var t := 0.0
 var villages := {}  # province id -> Dictionary
-var roads: Array = []  # [PackedVector2Array]
 
 
 func _ready() -> void:
-	_build_roads()
+	# Painted art is tiled (fields) and drawn far below its painted size.
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 
 func _process(delta: float) -> void:
@@ -28,34 +28,6 @@ func _process(delta: float) -> void:
 
 
 # ------------------------------------------------------------ generation
-
-func _build_roads() -> void:
-	var seen := {}
-	for p in Game.provinces:
-		for n in p["neighbors"]:
-			var key := Vector2i(mini(p["id"], n), maxi(p["id"], n))
-			if seen.has(key):
-				continue
-			seen[key] = true
-			var a: Vector2 = p["center"]
-			var b: Vector2 = Game.provinces[n]["center"]
-			var rng := RandomNumberGenerator.new()
-			rng.seed = key.x * 1009 + key.y
-			var mid := (a + b) * 0.5 + (b - a).orthogonal().normalized() * rng.randf_range(-0.18, 0.18) * a.distance_to(b)
-			var pts := PackedVector2Array()
-			var on_land := true
-			for i in 17:
-				var u := i / 16.0
-				var q := a.lerp(mid, u).lerp(mid.lerp(b, u), u)
-				# Gentle wiggle.
-				q += (b - a).orthogonal().normalized() * sin(u * 9.0 + key.x) * 2.0
-				if view.province_at(q) < 0:
-					on_land = false
-					break
-				pts.append(q)
-			if on_land:
-				roads.append(pts)
-
 
 func _village(pid: int) -> Dictionary:
 	if villages.has(pid):
@@ -174,12 +146,6 @@ func _draw() -> void:
 	if zoom < ROAD_ZOOM:
 		return
 	var vis := _visible_rect().grow(80)
-	var road_a := clampf((zoom - ROAD_ZOOM) / 1.3, 0.0, 1.0)
-	var rw := clampf(1.8 / zoom, 0.35, 1.0)
-	for pts in roads:
-		if vis.has_point(pts[0]) or vis.has_point(pts[pts.size() - 1]) or vis.has_point(pts[8]):
-			draw_polyline(pts, Color(0.36, 0.27, 0.16, 0.55 * road_a), 2.6 * rw, true)
-			draw_polyline(pts, Color(0.70, 0.60, 0.42, 0.75 * road_a), 1.6 * rw, true)
 	if zoom < VILLAGE_ZOOM:
 		return
 	var va := clampf((zoom - VILLAGE_ZOOM) / 0.6, 0.0, 1.0)
@@ -208,14 +174,7 @@ func _roof_colour(owner: int, tone: float) -> Color:
 
 
 func _draw_village(p: Dictionary, v: Dictionary, a: float, life: float) -> void:
-	# Trampled ground and plaza.
-	var c: Vector2 = p["center"]
-	for i in 6:
-		draw_circle(c + Vector2(sin(i * 1.7) * 6, cos(i * 2.3) * 5), 18.0 - i * 1.5, Color(0.55, 0.48, 0.32, 0.10 * a))
-	draw_circle(v["plaza"], 6.0, Color(0.62, 0.58, 0.50, 0.55 * a))
-	# Paths to each house.
-	for h in v["houses"]:
-		draw_line(v["plaza"], h["pos"] + Vector2(0, 2), Color(0.66, 0.57, 0.40, 0.55 * a), 1.0, true)
+	var race: String = Game.lords[p["owner"]]["faction"] if p["owner"] >= 0 else ""
 	for f in v["fields"]:
 		_draw_field(f, a)
 	for ps in v["pastures"]:
@@ -226,7 +185,7 @@ func _draw_village(p: Dictionary, v: Dictionary, a: float, life: float) -> void:
 	var hs: Array = v["houses"].duplicate()
 	hs.sort_custom(func(x, y): return x["pos"].y < y["pos"].y)
 	for h in hs:
-		_draw_house(h, _roof_colour(p["owner"], h["tone"]), a, life)
+		_draw_house(h, _roof_colour(p["owner"], h["tone"]), a, life, race)
 	if life > 0.0:
 		for tr in v["trees"]:
 			_draw_tree(tr, life)
@@ -238,7 +197,26 @@ func _draw_village(p: Dictionary, v: Dictionary, a: float, life: float) -> void:
 		_draw_walker(w, life)
 
 
+const FIELD_TEX := {"wheat": "ground_wheat", "green": "ground_crops", "furrow": "ground_ploughed", "flax": "ground_crops"}
+const FIELD_PX_PER_UNIT := 22.0
+
+
 func _draw_field(f: Dictionary, a: float) -> void:
+	var gt := MapArt.ground(FIELD_TEX[f["kind"]])
+	if gt:
+		var fsz: Vector2 = f["size"]
+		draw_set_transform(f["pos"], f["rot"], Vector2.ONE)
+		var off := Vector2(fmod(f["pos"].x * 37.0, 512.0), fmod(f["pos"].y * 53.0, 512.0))
+		draw_texture_rect_region(gt, Rect2(-fsz / 2, fsz), Rect2(off, fsz * FIELD_PX_PER_UNIT), Color(1, 1, 1, a))
+		draw_rect(Rect2(-fsz / 2, fsz), Color(0.30, 0.24, 0.14, 0.5 * a), false, 0.3)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if f["kind"] == "wheat":
+			for i in 3:
+				var st := MapArt.pick("stook", i)
+				if st:
+					var q: Vector2 = f["pos"] + Vector2(-fsz.x * 0.3 + i * fsz.x * 0.3, fsz.y * 0.1).rotated(f["rot"])
+					MapArt.draw(self, st, q, 1.5, false, Color(1, 1, 1, a))
+		return
 	var col: Color = {"wheat": Color(0.85, 0.72, 0.36), "green": Color(0.48, 0.66, 0.28), "furrow": Color(0.50, 0.38, 0.24), "flax": Color(0.55, 0.62, 0.78)}[f["kind"]]
 	draw_set_transform(f["pos"], f["rot"], Vector2.ONE)
 	var sz: Vector2 = f["size"]
@@ -265,12 +243,16 @@ func _draw_pasture(ps: Dictionary, a: float, life: float) -> void:
 	for i in 25:
 		var ang := TAU * i / 24.0
 		pts.append(c + Vector2(cos(ang), sin(ang) * 0.85) * r)
-	draw_polyline(pts, Color(0.42, 0.30, 0.16, 0.9 * a), 0.35, true)
-	for i in 24:
-		draw_line(pts[i], pts[i] + Vector2(0, -0.9), Color(0.35, 0.24, 0.12, a), 0.35)
-	if life <= 0.0:
-		return
-	for an in ps["herd"]:
+	var across := MapArt.pick("fence_across", 0)
+	var away := MapArt.pick("fence_away", 0)
+	if across and away:
+		# Back half first so the animals stand in front of it; front half is drawn after them.
+		_fence_sprites(pts, across, away, a, true)
+	else:
+		draw_polyline(pts, Color(0.42, 0.30, 0.16, 0.9 * a), 0.35, true)
+		for i in 24:
+			draw_line(pts[i], pts[i] + Vector2(0, -0.9), Color(0.35, 0.24, 0.12, a), 0.35)
+	for an in (ps["herd"] if life > 0.0 else []):
 		# Wander slowly around a home spot, pausing to graze.
 		var ph: float = an["phase"] + t * an["speed"]
 		var off := Vector2(sin(ph) * r * 0.35, sin(ph * 1.7 + 1.0) * r * 0.25)
@@ -278,9 +260,36 @@ func _draw_pasture(ps: Dictionary, a: float, life: float) -> void:
 		var facing := 1.0 if cos(ph) >= 0.0 else -1.0
 		var grazing := sin(ph * 3.0) > 0.3
 		_draw_animal(pos, an["kind"], facing, grazing, life)
+	if across and away:
+		_fence_sprites(pts, across, away, a, false)
+
+
+func _fence_sprites(pts: PackedVector2Array, across: Texture2D, away: Texture2D, a: float, back: bool) -> void:
+	var c := Vector2.ZERO
+	for q in pts:
+		c += q
+	c /= pts.size()
+	for i in pts.size() - 1:
+		var m := (pts[i] + pts[i + 1]) * 0.5
+		if (m.y < c.y) != back:
+			continue
+		var d := pts[i + 1] - pts[i]
+		var horizontal := absf(d.x) >= absf(d.y)
+		var tex := across if horizontal else away
+		var w := maxf(absf(d.x), 1.0) * 1.15 if horizontal else 1.6
+		MapArt.draw(self, tex, m + Vector2(0, 0.4), w, false, Color(1, 1, 1, a))
+
+
+const ANIMAL_W := {"sheep": 2.5, "cow": 3.5, "goat": 2.5, "pig": 2.5, "goose": 1.5}
 
 
 func _draw_animal(pos: Vector2, kind: String, facing: float, grazing: bool, a: float) -> void:
+	var painted: Texture2D = MapArt.pick(kind + "_grazing", 0) if grazing else null
+	if painted == null:
+		painted = MapArt.pick(kind, 0)
+	if painted:
+		MapArt.draw(self, painted, pos + Vector2(0, 0.9), ANIMAL_W.get(kind, 2.5), facing < 0.0, Color(1, 1, 1, a))
+		return
 	var body: Color
 	var head: Color
 	var size := 1.0
@@ -324,9 +333,17 @@ func _oval(c: Vector2, r: Vector2) -> PackedVector2Array:
 	return pts
 
 
-func _draw_house(h: Dictionary, roof: Color, a: float, life: float) -> void:
+func _draw_house(h: Dictionary, roof: Color, a: float, life: float, race := "") -> void:
 	var p: Vector2 = h["pos"]
 	var w: float = h["w"]
+	var seed := int(p.x * 13.0 + p.y * 7.0)
+	var kind := "house" if h["tone"] < 0.6 else ("house_stone" if h["tone"] < 0.85 else "cottage")
+	var tex := MapArt.pick(kind, seed, race)
+	if tex == null:
+		tex = MapArt.pick("house", seed, race)
+	if tex:
+		MapArt.draw(self, tex, p, w * (1.0 if kind != "cottage" else 0.8), h["flip"], Color(1, 1, 1, a))
+		return
 	var d: float = h["d"]
 	var wall := Color(0.86, 0.80, 0.66)
 	var wall_dark := Color(0.68, 0.60, 0.48)
@@ -363,6 +380,17 @@ func _draw_house(h: Dictionary, roof: Color, a: float, life: float) -> void:
 func _draw_tree(tr: Dictionary, a: float) -> void:
 	var p: Vector2 = tr["pos"]
 	var s: float = tr["s"]
+	var seed := int(p.x * 11.0 + p.y * 5.0)
+	var painted: Texture2D
+	if tr["kind"] == 0:
+		painted = MapArt.pick("tree_pine", seed)
+	else:
+		painted = MapArt.pick("tree_oak" if s > 1.1 else "tree_small", seed)
+		if painted == null:
+			painted = MapArt.pick("tree_oak", seed)
+	if painted:
+		MapArt.draw(self, painted, p, s * (5.0 if tr["kind"] == 0 else 6.0), seed % 2 == 0, Color(1, 1, 1, a))
+		return
 	var sway := sin(t * 1.1 + tr["ph"]) * 0.25 * s
 	draw_colored_polygon(_oval(p + Vector2(1.0, 0.3) * s, Vector2(2.2, 0.8) * s), Color(0, 0, 0, 0.22 * a))
 	if tr["kind"] == 0:
@@ -387,6 +415,10 @@ func _draw_smoke(at: Vector2, a: float) -> void:
 
 
 func _draw_mill(q: Vector2, a: float) -> void:
+	var painted := MapArt.pick("windmill", int(q.x))
+	if painted:
+		MapArt.draw(self, painted, q, 8.0, false, Color(1, 1, 1, a))
+		return
 	draw_colored_polygon(PackedVector2Array([q + Vector2(-2.2, 0), q + Vector2(2.2, 0), q + Vector2(1.3, -7), q + Vector2(-1.3, -7)]), Color(0.82, 0.76, 0.62, a))
 	draw_colored_polygon(PackedVector2Array([q + Vector2(-1.6, -7), q + Vector2(1.6, -7), q + Vector2(0, -9)]), Color(0.45, 0.30, 0.20, a))
 	var hub := q + Vector2(0, -7)
@@ -401,6 +433,7 @@ func _draw_mill(q: Vector2, a: float) -> void:
 
 
 func _draw_walker(w: Dictionary, a: float) -> void:
+	var villager := MapArt.pick("villager", int(w["a"].x * 31.0 + w["b"].y * 17.0))
 	# Walk from a to b and back, with a short pause at each end.
 	var cyc := fmod(w["phase"] + t * w["speed"], 1.0)
 	var u: float
@@ -416,6 +449,10 @@ func _draw_walker(w: Dictionary, a: float) -> void:
 	var pos: Vector2 = w["a"].lerp(w["b"], u)
 	var moving := (cyc < 0.42) or (cyc > 0.5 and cyc < 0.92)
 	var step := sin(t * 9.0 + w["phase"] * 20.0) if moving else 0.0
+	if villager:
+		var going_left: bool = (w["b"].x < w["a"].x) == (cyc < 0.5)
+		MapArt.draw(self, villager, pos + Vector2(0, -absf(step) * 0.15), 1.4, going_left, Color(1, 1, 1, a))
+		return
 	draw_circle(pos + Vector2(0.3, 0.2), 0.6, Color(0, 0, 0, 0.25 * a))
 	# Legs.
 	draw_line(pos + Vector2(-0.2, -0.6), pos + Vector2(-0.2 + step * 0.35, 0), Color(0.25, 0.18, 0.12, a), 0.3)
