@@ -128,7 +128,7 @@
       "defeat": "The walls fall in the dark. The Duskfen claims the Vale.",
       "seed": 4404,
       "difficulty": 1,
-      "player_gold": 320,
+      "player_gold": 380,
       "player": {
         "faction": "men",
         "name": "Edric",
@@ -171,13 +171,13 @@
     {
       "id": "c5",
       "title": "V. The Broken Crown",
-      "intro": "The Duskfen is weakened, the clans are quiet, and the elves stand ready. Only one thing remains: the throne itself.\n\nLord Corvane of Highmoor, who calls himself the Pretender King, has made a pact with Vexra's last captains. Every rival lord in Eldmoor now stands between Edric and the Broken Crown.",
-      "objective_text": "Destroy every rival, or rule two thirds of Eldmoor.",
+      "intro": "The Duskfen is weakened, the clans are quiet, and the elves stand ready. Only one thing remains: the throne itself.\n\nLord Corvane of Highmoor, who calls himself the Pretender King, has made a pact with Vexra's last captains. He sits in his throne city, guarded by every rival lord in Eldmoor. Take that city and the Broken Crown is Edric's.",
+      "objective_text": "Seize the Pretender's throne city from Lord Corvane of Highmoor.",
       "outro": "Under a sky full of banners, the shards of the High Crown are forged anew. King Edric Vale rules Eldmoor, and for the first time in a generation the realm is at peace.\n\nThe chronicle of the Broken Crown is complete.",
       "defeat": "The Pretender takes the throne, and Eldmoor falls into a long dark age.",
       "seed": 5505,
       "difficulty": 1,
-      "player_gold": 300,
+      "player_gold": 420,
       "player": {
         "faction": "men",
         "name": "Edric",
@@ -189,32 +189,33 @@
           "faction": "men",
           "name": "Corvane",
           "house": "Highmoor",
-          "gold": 300
+          "gold": 260
         },
         {
           "faction": "darkelves",
           "name": "Ilsyth",
           "house": "the Duskfen",
           "hero": "ilsyth",
-          "gold": 250
+          "gold": 180
         },
         {
           "faction": "barbarians",
           "name": "Ulf",
           "house": "the Grey Hills",
           "hero": "ulf",
-          "gold": 200
+          "gold": 160
         },
         {
           "faction": "goblins",
           "name": "Skarn the Younger",
           "house": "the Red Fang",
           "hero": "skarn",
-          "gold": 150
+          "gold": 120
         }
       ],
       "objective": {
-        "type": "conquest"
+        "type": "capture_capital",
+        "lord": 1
       }
     }
   ]
