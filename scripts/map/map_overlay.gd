@@ -26,6 +26,7 @@ func _draw() -> void:
 		var col: Color = Game.lords[o]["color"] if o >= 0 else Color(0.55, 0.5, 0.45)
 		var is_cap: bool = o >= 0 and Game.lords[o]["capital"] == p["id"]
 		var s := clampf(inv, 0.32, 2.2)
+		var castle_w := castle_width(p["castle"], s)
 		if p["castle"] > 0:
 			_draw_castle(c + Vector2(0, -6) * s, p["castle"], col, s, p["id"], Game.lords[o]["faction"] if o >= 0 else "")
 		if is_cap:
@@ -35,7 +36,7 @@ func _draw() -> void:
 			var fid: String = Game.lords[o]["faction"]
 			# Bigger armies carry bigger standards.
 			var big := clampf(0.9 + men / (400.0 * Data.SCALE), 0.9, 1.35)
-			var foot := c + Vector2(26, 4) * s
+			var foot := c + Vector2(maxf(26.0 * s, castle_w * 0.5 + 2.0), 4.0 * s)
 			Cloth.draw_painted_banner(self, fid, foot, 52 * s * big, t, p["id"] * 1.7, col, p["moved"])
 		if men > 0 and (o >= 0 or zoom > 0.8):
 			var fs := minf(16.0 * s * zoom, 26.0)
@@ -61,12 +62,24 @@ func _label(at: Vector2, txt: String, screen_px: float, col: Color, boxed: bool)
 
 
 const CASTLE_ART := ["", "castle_palisade", "castle_keep", "castle_citadel"]
+# Painted castles keep at least this real width (map units) when zoomed right in, so they
+# stay bigger than the village houses (7 units) around them.
+const CASTLE_MIN_W := [0.0, 13.0, 16.0, 20.0]
+
+
+func castle_width(level: int, s: float) -> float:
+	if level <= 0:
+		return 0.0
+	var w := (18 + level * 6) * s * 1.45
+	if MapArt.pick(CASTLE_ART[level], 0) != null:
+		w = maxf(w, CASTLE_MIN_W[level])
+	return w
 
 
 func _draw_castle(c: Vector2, level: int, col: Color, s: float, seed_id: int, race := "") -> void:
 	var painted := MapArt.pick(CASTLE_ART[level], seed_id, race)
 	if painted:
-		MapArt.draw(self, painted, c + Vector2(0, 2) * s, (18 + level * 6) * s * 1.45)
+		MapArt.draw(self, painted, c + Vector2(0, 2) * s, castle_width(level, s))
 		return
 	var ink := Color(0.16, 0.11, 0.07)
 	var stone := Color(0.86, 0.83, 0.76) if level >= 2 else Color(0.62, 0.44, 0.26)

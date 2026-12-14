@@ -342,7 +342,8 @@ func _draw_house(h: Dictionary, roof: Color, a: float, life: float, race := "") 
 	if tex == null:
 		tex = MapArt.pick("house", seed, race)
 	if tex:
-		MapArt.draw(self, tex, p, w * (1.0 if kind != "cottage" else 0.8), h["flip"], Color(1, 1, 1, a))
+		# Never mirrored: the painted light comes from the upper left.
+		MapArt.draw(self, tex, p, w * (1.25 if kind != "cottage" else 1.0), false, Color(1, 1, 1, a))
 		return
 	var d: float = h["d"]
 	var wall := Color(0.86, 0.80, 0.66)
@@ -389,7 +390,7 @@ func _draw_tree(tr: Dictionary, a: float) -> void:
 		if painted == null:
 			painted = MapArt.pick("tree_oak", seed)
 	if painted:
-		MapArt.draw(self, painted, p, s * (5.0 if tr["kind"] == 0 else 6.0), seed % 2 == 0, Color(1, 1, 1, a))
+		MapArt.draw(self, painted, p, s * (5.5 if tr["kind"] == 0 else 7.5), false, Color(1, 1, 1, a))
 		return
 	var sway := sin(t * 1.1 + tr["ph"]) * 0.25 * s
 	draw_colored_polygon(_oval(p + Vector2(1.0, 0.3) * s, Vector2(2.2, 0.8) * s), Color(0, 0, 0, 0.22 * a))

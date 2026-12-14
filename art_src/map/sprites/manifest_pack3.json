@@ -1,0 +1,35 @@
+{
+  "castle_palisade.png": {
+    "size_px": [
+      1024,
+      1024
+    ],
+    "width_on_map": 22,
+    "ground_point": [
+      512.0,
+      960
+    ]
+  },
+  "castle_keep.png": {
+    "size_px": [
+      1024,
+      1024
+    ],
+    "width_on_map": 26,
+    "ground_point": [
+      512.0,
+      960
+    ]
+  },
+  "castle_citadel.png": {
+    "size_px": [
+      1280,
+      1280
+    ],
+    "width_on_map": 34,
+    "ground_point": [
+      640.0,
+      1200
+    ]
+  }
+}
