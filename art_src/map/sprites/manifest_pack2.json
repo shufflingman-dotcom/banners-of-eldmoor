@@ -1,0 +1,134 @@
+{
+  "house_1.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_2.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_3.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_4.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "tree_oak_1.png": {
+    "size_px": [
+      512,
+      576
+    ],
+    "width_on_map": 9,
+    "ground_point": [
+      256.0,
+      540
+    ]
+  },
+  "tree_oak_2.png": {
+    "size_px": [
+      512,
+      576
+    ],
+    "width_on_map": 9,
+    "ground_point": [
+      256.0,
+      540
+    ]
+  },
+  "tree_oak_3.png": {
+    "size_px": [
+      512,
+      576
+    ],
+    "width_on_map": 9,
+    "ground_point": [
+      256.0,
+      540
+    ]
+  },
+  "tree_oak_4.png": {
+    "size_px": [
+      512,
+      576
+    ],
+    "width_on_map": 9,
+    "ground_point": [
+      256.0,
+      540
+    ]
+  },
+  "tree_pine_1.png": {
+    "size_px": [
+      320,
+      512
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      160.0,
+      480
+    ]
+  },
+  "tree_pine_2.png": {
+    "size_px": [
+      320,
+      512
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      160.0,
+      480
+    ]
+  },
+  "tree_pine_3.png": {
+    "size_px": [
+      320,
+      512
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      160.0,
+      480
+    ]
+  },
+  "tree_pine_4.png": {
+    "size_px": [
+      320,
+      512
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      160.0,
+      480
+    ]
+  }
+}
