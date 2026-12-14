@@ -5,13 +5,7 @@ extends Control
 var main
 var map_view: MapView
 
-var sidebar: PanelContainer
-var lord_banner: Banner
-var lord_name: Label
-var lord_faction: Label
-var gold_lbl: Label
-var season_lbl: Label
-var realm_lbl: Label
+var sidebar: Sidebar
 var card: PanelContainer
 var card_box: VBoxContainer
 var mode_bar: PanelContainer
@@ -48,38 +42,12 @@ func _process(_d: float) -> void:
 # ------------------------------------------------------------ layout
 
 func _build_sidebar() -> void:
-	sidebar = PanelContainer.new()
-	sidebar.anchor_bottom = 1.0
-	sidebar.offset_right = 230
-	sidebar.offset_left = 0
-	sidebar.offset_top = 0
-	sidebar.offset_bottom = 0
+	sidebar = Sidebar.new()
 	add_child(sidebar)
-	var v := VBoxContainer.new()
-	sidebar.add_child(v)
-	lord_banner = Banner.new(Color.RED, "cross", 60)
-	lord_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(lord_banner)
-	lord_name = UIKit.label("", 20, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	lord_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(lord_name)
-	lord_faction = UIKit.label("", 15, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
-	v.add_child(lord_faction)
-	gold_lbl = UIKit.label("", 24, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
-	v.add_child(gold_lbl)
-	season_lbl = UIKit.label("", 16, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	v.add_child(season_lbl)
-	realm_lbl = UIKit.label("", 15, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
-	v.add_child(realm_lbl)
-	var fill := Control.new()
-	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v.add_child(fill)
-	v.add_child(UIKit.button("My Castle", _go_capital))
-	v.add_child(UIKit.button("Realm", _show_realm))
-	v.add_child(UIKit.button("Menu", _show_menu))
-	var end := UIKit.button("End Turn", _end_turn, 0, 64)
-	end.add_theme_color_override("font_color", UIKit.ACCENT)
-	v.add_child(end)
+	sidebar.castle_pressed.connect(_go_capital)
+	sidebar.realm_pressed.connect(_show_realm)
+	sidebar.menu_pressed.connect(_show_menu)
+	sidebar.end_turn_pressed.connect(_end_turn)
 
 
 func _build_card() -> void:
@@ -104,7 +72,7 @@ func _build_zoom_buttons() -> void:
 	box.anchor_top = 1.0
 	box.anchor_bottom = 1.0
 	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	box.offset_left = 244
+	box.offset_left = 252
 	box.offset_bottom = -12
 	add_child(box)
 	box.add_child(UIKit.button("+", func(): map_view.zoom_step(1.6), 60, 60))
@@ -134,13 +102,7 @@ func _me() -> Dictionary:
 
 func _refresh() -> void:
 	var l := _me()
-	lord_banner.color = l["color"]
-	lord_banner.emblem = Data.faction(l["faction"])["emblem"]
-	lord_name.text = "%s of %s" % [l["name"], l["house"]]
-	lord_faction.text = Data.faction(l["faction"])["name"]
-	gold_lbl.text = "%d gold" % l["gold"]
-	season_lbl.text = Game.season_name()
-	realm_lbl.text = "%d provinces · %d men" % [Game.province_count(l["id"]), Game.lord_men(l["id"])]
+	sidebar.show_lord(l)
 	map_view.selected = selected
 	map_view.targets = _move_targets() if move_mode else []
 	map_view.refresh()

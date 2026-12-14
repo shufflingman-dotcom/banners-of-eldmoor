@@ -32,11 +32,11 @@ func _draw() -> void:
 			_draw_crown(c + Vector2(0, -42) * s, s)
 		var men := Battle.total(p["army"])
 		if men > 0 and o >= 0:
-			var pos := c + Vector2(24, -38) * s
-			var em: String = Data.faction(Game.lords[o]["faction"])["emblem"]
+			var fid: String = Game.lords[o]["faction"]
 			# Bigger armies carry bigger standards.
-			var big := clampf(0.85 + men / 400.0, 0.85, 1.35)
-			Cloth.draw_pole_flag(self, pos, 26 * s * big, 16 * s * big, col, em, t, p["id"] * 1.7, false, p["moved"])
+			var big := clampf(0.9 + men / 400.0, 0.9, 1.35)
+			var foot := c + Vector2(26, 4) * s
+			Cloth.draw_painted_banner(self, fid, foot, 52 * s * big, t, p["id"] * 1.7, col, p["moved"])
 		if men > 0 and (o >= 0 or zoom > 0.8):
 			var fs := minf(16.0 * s * zoom, 26.0)
 			_label(c + Vector2(0, 22 * s), str(men), fs, Color(1, 0.95, 0.8) if o >= 0 else Color(0.8, 0.8, 0.8), true)
