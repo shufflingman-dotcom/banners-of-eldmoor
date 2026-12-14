@@ -38,6 +38,7 @@ func _ready() -> void:
 	var cont := UIKit.button("Continue Saved Game", _continue)
 	cont.disabled = not Game.has_save()
 	v.add_child(cont)
+	v.add_child(UIKit.button("Sound", func(): SoundSettings.open(self)))
 	if not OS.has_feature("ios") and not OS.has_feature("web"):
 		v.add_child(UIKit.button("Quit", func(): get_tree().quit()))
 	v.add_child(UIKit.label("v" + str(ProjectSettings.get_setting("application/config/version")), 14, UIKit.WOOD, HORIZONTAL_ALIGNMENT_RIGHT))

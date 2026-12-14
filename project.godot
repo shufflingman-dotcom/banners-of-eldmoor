@@ -16,6 +16,7 @@ boot_splash/fullsize=false
 [autoload]
 
 Game="*res://scripts/game.gd"
+Sound="*res://scripts/audio/sound.gd"
 
 [display]
 
