@@ -11,6 +11,8 @@ const SPRITES := "res://assets/map/sprites/"
 const MAX_VARIANTS := 12
 const FOOT_V := 15.0 / 16.0
 
+const STAND_INS := {"ground_meadow": "ground_grass", "ground_marsh": "ground_forest"}
+
 static var _cache := {}
 
 
@@ -92,6 +94,9 @@ static func ground(name: String) -> Texture2D:
 	if _cache.has(key):
 		return _cache[key]
 	var t := _load("res://assets/map/ground/%s.png" % name)
+	# Until painted meadow/marsh arrive, painted grass/forest blend better than the generated stand-ins.
+	if t == null and name in STAND_INS:
+		t = _load("res://assets/map/ground/%s.png" % STAND_INS[name])
 	if t == null:
 		t = _load("res://assets/map/ground_gen/%s.png" % name)
 	_cache[key] = t
