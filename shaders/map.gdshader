@@ -8,6 +8,7 @@ uniform sampler2D marks : filter_nearest;     // 256x1: r = move target, g = sel
 uniform vec2 map_px = vec2(2048.0, 1280.0);
 uniform float tint = 0.22;
 uniform float time_s = 0.0;
+uniform float zoom = 1.0;
 
 int pid_at(vec2 uv) {
 	return int(round(texture(id_map, uv).r * 255.0));
@@ -53,12 +54,13 @@ void fragment() {
 		float realm = 0.0;
 		vec2 dirs[8] = vec2[8](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0), vec2(0.7, 0.7), vec2(-0.7, 0.7), vec2(0.7, -0.7), vec2(-0.7, -0.7));
 		for (int i = 0; i < 8; i++) {
-			int n = pid_at(UV + dirs[i] * px * 1.5);
+			int n = pid_at(UV + dirs[i] * px * 1.5 * clamp(1.5 / zoom, 0.12, 1.0));
 			if (n != id && n != 0) { edge = true; }
 		}
 		if (owned) {
 			// Soft glow inside a realm's outer border.
-			float radii[3] = float[3](3.0, 6.0, 10.0);
+			float gs = clamp(2.0 / zoom, 0.25, 1.0);
+			float radii[3] = float[3](3.0 * gs, 6.0 * gs, 10.0 * gs);
 			for (int r = 0; r < 3; r++) {
 				for (int i = 0; i < 8; i++) {
 					int n = pid_at(UV + dirs[i] * px * radii[r]);
@@ -68,7 +70,14 @@ void fragment() {
 				}
 			}
 		}
-		if (edge) { col *= 0.7; }
+		float close = clamp((zoom - 2.0) / 3.0, 0.0, 1.0);
+		if (close > 0.0) {
+			float g1 = vnoise(P * 3.1);
+			float g2 = vnoise(P * 9.0 + 3.7);
+			float g3 = vnoise(P * 0.8);
+			col *= 1.0 + close * ((g1 - 0.5) * 0.12 + (g2 - 0.5) * 0.10 + (g3 - 0.5) * 0.08);
+		}
+		if (edge) { col *= mix(0.7, 0.82, close); }
 		if (owned && realm > 0.0) {
 			col = mix(col, pal.rgb, 0.45 * realm);
 			if (realm > 0.9) { col = mix(col, pal.rgb * 0.85, 0.55); }

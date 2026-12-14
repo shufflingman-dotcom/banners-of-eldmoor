@@ -91,8 +91,12 @@ static func draw_hanging_shield(ci: CanvasItem, r: Rect2, c: Color, em: String, 
 				cell.append(_shield_clip(uv))
 			var pts := PackedVector2Array()
 			for uv in cell:
-				pts.append(wave.call(uv.x, uv.y))
-			if _area(pts) < 0.05:
+				var q: Vector2 = wave.call(uv.x, uv.y)
+				if pts.is_empty() or pts[pts.size() - 1].distance_to(q) > 0.01:
+					pts.append(q)
+			if pts.size() > 3 and pts[0].distance_to(pts[pts.size() - 1]) <= 0.01:
+				pts.remove_at(pts.size() - 1)
+			if pts.size() < 3 or _area(pts) < 0.2:
 				continue
 			var s: float = shade.call((u0 + u1) * 0.5, (v0 + v1) * 0.5)
 			ci.draw_colored_polygon(pts, Color(c.r * s, c.g * s, c.b * s))

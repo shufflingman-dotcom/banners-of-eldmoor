@@ -6,12 +6,13 @@ extends Node2D
 signal province_tapped(id: int)
 
 const MIN_ZOOM := 0.3
-const MAX_ZOOM := 2.5
+const MAX_ZOOM := 12.0
 const TAP_SLOP := 14.0
 
 var sprite: Sprite2D
 var camera: Camera2D
 var overlay: MapOverlay
+var detail: DetailLayer
 var id_image: Image
 var pal_image: Image
 var pal_tex: ImageTexture
@@ -48,6 +49,9 @@ func _ready() -> void:
 	mat.set_shader_parameter("marks", marks_tex)
 	sprite.material = mat
 	add_child(sprite)
+	detail = DetailLayer.new()
+	detail.view = self
+	add_child(detail)
 	overlay = MapOverlay.new()
 	overlay.view = self
 	add_child(overlay)
@@ -61,7 +65,9 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	(sprite.material as ShaderMaterial).set_shader_parameter("time_s", _time)
+	var mat := sprite.material as ShaderMaterial
+	mat.set_shader_parameter("time_s", _time)
+	mat.set_shader_parameter("zoom", camera.zoom.x)
 
 
 func refresh() -> void:
@@ -82,12 +88,36 @@ func refresh() -> void:
 	overlay.queue_redraw()
 
 
+var terrain_image: Image
+
+
+## True where the painted map shows water (sea, lakes, rivers).
+func is_water_art(world: Vector2) -> bool:
+	if terrain_image == null:
+		terrain_image = sprite.texture.get_image()
+		if terrain_image.is_compressed():
+			terrain_image.decompress()
+	var x := clampi(int(world.x), 0, terrain_image.get_width() - 1)
+	var y := clampi(int(world.y), 0, terrain_image.get_height() - 1)
+	var c := terrain_image.get_pixel(x, y)
+	return c.b > c.r + 0.12 and c.b > c.g + 0.02
+
+
 func province_at(world: Vector2) -> int:
 	var x := int(world.x)
 	var y := int(world.y)
 	if x < 0 or y < 0 or x >= id_image.get_width() or y >= id_image.get_height():
 		return -1
 	return int(round(id_image.get_pixel(x, y).r * 255.0)) - 1
+
+
+## Zoom by a factor around the centre of the screen (used by the +/- buttons).
+func zoom_step(factor: float) -> void:
+	var c := get_viewport_rect().size * 0.5
+	var start := camera.zoom.x
+	var end := clampf(start * factor, MIN_ZOOM, MAX_ZOOM)
+	var tw := create_tween()
+	tw.tween_method(func(z: float): _zoom_at(z / camera.zoom.x, c), start, end, 0.25).set_trans(Tween.TRANS_SINE)
 
 
 func focus_on(id: int) -> void:

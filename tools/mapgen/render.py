@@ -14,7 +14,7 @@ def render_terrain(OUT, W, H, land, pid, kinds, elev, moist, dist_coast, fractal
     # ---------------- water
     depth = ndimage.distance_transform_edt(~land)
     wn = fractal([96, 32, 12], [1, .5, .25])
-    shallow = np.array([0.36, 0.62, 0.70]); mid = np.array([0.16, 0.36, 0.55]); deep = np.array([0.07, 0.17, 0.33])
+    shallow = np.array([0.22, 0.64, 0.66]); mid = np.array([0.07, 0.38, 0.58]); deep = np.array([0.03, 0.16, 0.36])
     t1 = np.clip(depth / 28.0, 0, 1)[..., None]
     t2 = np.clip((depth - 28) / 140.0, 0, 1)[..., None]
     water = shallow * (1 - t1) + mid * t1
@@ -26,8 +26,8 @@ def render_terrain(OUT, W, H, land, pid, kinds, elev, moist, dist_coast, fractal
 
     # ---------------- land biomes (blended across borders)
     pal = np.array([
-        [0.50, 0.62, 0.30],  # plains
-        [0.24, 0.40, 0.20],  # forest
+        [0.46, 0.63, 0.26],  # plains
+        [0.20, 0.38, 0.18],  # forest
         [0.56, 0.54, 0.34],  # hills
         [0.50, 0.45, 0.38],  # mountains
         [0.36, 0.45, 0.33],  # marsh
