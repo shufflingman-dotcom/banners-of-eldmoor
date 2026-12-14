@@ -27,7 +27,7 @@ func _draw() -> void:
 		var is_cap: bool = o >= 0 and Game.lords[o]["capital"] == p["id"]
 		var s := clampf(inv, 0.32, 2.2)
 		if p["castle"] > 0:
-			_draw_castle(c + Vector2(0, -6) * s, p["castle"], col, s, p["id"])
+			_draw_castle(c + Vector2(0, -6) * s, p["castle"], col, s, p["id"], Game.lords[o]["faction"] if o >= 0 else "")
 		if is_cap:
 			_draw_crown(c + Vector2(0, -42) * s, s)
 		var men := Battle.total(p["army"])
@@ -60,7 +60,14 @@ func _label(at: Vector2, txt: String, screen_px: float, col: Color, boxed: bool)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-func _draw_castle(c: Vector2, level: int, col: Color, s: float, seed_id: int) -> void:
+const CASTLE_ART := ["", "castle_palisade", "castle_keep", "castle_citadel"]
+
+
+func _draw_castle(c: Vector2, level: int, col: Color, s: float, seed_id: int, race := "") -> void:
+	var painted := MapArt.pick(CASTLE_ART[level], seed_id, race)
+	if painted:
+		MapArt.draw(self, painted, c + Vector2(0, 2) * s, (18 + level * 6) * s * 1.45)
+		return
 	var ink := Color(0.16, 0.11, 0.07)
 	var stone := Color(0.86, 0.83, 0.76) if level >= 2 else Color(0.62, 0.44, 0.26)
 	var dark := stone.darkened(0.3)

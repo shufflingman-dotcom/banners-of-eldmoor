@@ -9,6 +9,17 @@ uniform vec2 map_px = vec2(2048.0, 1280.0);
 uniform float tint = 0.22;
 uniform float time_s = 0.0;
 uniform float zoom = 1.0;
+// Close-up ground: seamless painted tiles chosen by each province's terrain (terrain_pal r = index / 8).
+uniform sampler2D terrain_pal : filter_nearest;
+uniform sampler2D g_grass : repeat_enable, filter_linear_mipmap;
+uniform sampler2D g_meadow : repeat_enable, filter_linear_mipmap;
+uniform sampler2D g_forest : repeat_enable, filter_linear_mipmap;
+uniform sampler2D g_hills : repeat_enable, filter_linear_mipmap;
+uniform sampler2D g_rock : repeat_enable, filter_linear_mipmap;
+uniform sampler2D g_marsh : repeat_enable, filter_linear_mipmap;
+uniform sampler2D g_sand : repeat_enable, filter_linear_mipmap;
+uniform float ground_tile = 14.0; // map units covered by one tile
+uniform bool has_ground = false;
 
 int pid_at(vec2 uv) {
 	return int(round(texture(id_map, uv).r * 255.0));
@@ -16,6 +27,18 @@ int pid_at(vec2 uv) {
 
 vec4 pal_of(int id) {
 	return texelFetch(owner_pal, ivec2(id, 0), 0);
+}
+
+// Sea mask with bilinear smoothing, so coasts are smooth curves rather than pixel steps.
+float water_at(vec2 uv) {
+	vec2 tc = uv * map_px - 0.5;
+	ivec2 i0 = ivec2(floor(tc));
+	vec2 f = fract(tc);
+	float w00 = texelFetch(id_map, i0, 0).r < 0.002 ? 1.0 : 0.0;
+	float w10 = texelFetch(id_map, i0 + ivec2(1, 0), 0).r < 0.002 ? 1.0 : 0.0;
+	float w01 = texelFetch(id_map, i0 + ivec2(0, 1), 0).r < 0.002 ? 1.0 : 0.0;
+	float w11 = texelFetch(id_map, i0 + ivec2(1, 1), 0).r < 0.002 ? 1.0 : 0.0;
+	return mix(mix(w00, w10, f.x), mix(w01, w11, f.x), f.y);
 }
 
 float hash(vec2 p) {
@@ -34,7 +57,16 @@ void fragment() {
 	int id = pid_at(UV);
 	vec2 px = 1.0 / map_px;
 	vec2 P = UV * map_px;
-	if (id == 0) {
+	float wm = water_at(UV);
+	if (wm < 0.5 && id == 0) {
+		// Land side of a smoothed coast: borrow the nearest land province.
+		for (int k = 0; k < 4; k++) {
+			vec2 o4[4] = vec2[4](vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0));
+			int n = pid_at(UV + o4[k] * px);
+			if (n != 0) { id = n; }
+		}
+	}
+	if (wm >= 0.5 || id == 0) {
 		// Water: slow drifting glints, strongest in deep water.
 		float deep = clamp(1.0 - base.b * 1.3, 0.0, 1.0);
 		float n1 = vnoise(P * 0.045 + vec2(time_s * 0.35, time_s * 0.12));
@@ -64,14 +96,44 @@ void fragment() {
 			for (int r = 0; r < 3; r++) {
 				for (int i = 0; i < 8; i++) {
 					int n = pid_at(UV + dirs[i] * px * radii[r]);
-					if (n != id && distance(pal_of(n), pal) > 0.01) {
+					if (n != id && n != 0 && distance(pal_of(n), pal) > 0.01) {
 						realm = max(realm, 1.0 - float(r) / 3.0);
 					}
 				}
 			}
 		}
 		float close = clamp((zoom - 2.0) / 3.0, 0.0, 1.0);
-		if (close > 0.0) {
+		float ground_a = has_ground ? clamp((zoom - 1.1) / 1.4, 0.0, 1.0) : 0.0;
+		if (ground_a > 0.0) {
+			int tix = int(round(texelFetch(terrain_pal, ivec2(id, 0), 0).r * 8.0));
+			vec2 g = P / ground_tile;
+			vec3 gc;
+			float keep = 0.12; // how much of the baked colour survives
+			if (tix == 2) { gc = texture(g_forest, g).rgb; }
+			else if (tix == 3) { gc = texture(g_hills, g).rgb; }
+			else if (tix == 4) { gc = texture(g_rock, g).rgb; keep = 0.35; }
+			else if (tix == 5) { gc = texture(g_marsh, g).rgb; }
+			else {
+				float m = smoothstep(0.55, 0.75, vnoise(P * 0.05));
+				gc = mix(texture(g_grass, g).rgb, texture(g_meadow, g * 1.1).rgb, m);
+			}
+			// Beaches along the sea.
+			float shore = 0.0;
+			for (int i = 0; i < 8; i++) {
+				shore = max(shore, water_at(UV + dirs[i] * px * 2.0));
+				shore = max(shore, water_at(UV + dirs[i] * px * 4.0) * 0.6);
+			}
+			shore = smoothstep(0.1, 0.6, shore);
+			gc = mix(gc, texture(g_sand, g * 1.3).rgb, shore);
+			// Keep the baked hill shading and snow: scale by local brightness against its surroundings.
+			vec3 around = (texture(TEXTURE, UV + vec2(6.0, 0.0) * px).rgb + texture(TEXTURE, UV - vec2(6.0, 0.0) * px).rgb
+				+ texture(TEXTURE, UV + vec2(0.0, 6.0) * px).rgb + texture(TEXTURE, UV - vec2(0.0, 6.0) * px).rgb) * 0.25;
+			float relief = clamp(dot(base.rgb, vec3(0.33)) / max(dot(around, vec3(0.33)), 0.05), 0.7, 1.35);
+			vec3 painted = mix(gc * relief, base.rgb, keep);
+			col = mix(col, painted, ground_a);
+			// Warm late-afternoon grade, as in the reference painting.
+			col *= mix(vec3(1.0), vec3(1.06, 1.0, 0.88), ground_a);
+		} else if (close > 0.0) {
 			float g1 = vnoise(P * 3.1);
 			float g2 = vnoise(P * 9.0 + 3.7);
 			float g3 = vnoise(P * 0.8);
