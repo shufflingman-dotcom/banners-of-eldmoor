@@ -28,3 +28,9 @@ that allows commercial use on Steam and the App Store, and list them here.
 
 ## Engine
 Made with [Godot Engine](https://godotengine.org) (MIT licence).
+
+## Title screen
+The title menu art in `assets/ui/title/` (world map, parchment panel, wooden buttons) and the painted Men
+standard come from Ollie's "Banners of Eldmoor" title menu kit. The title lettering is set in
+[Gelasio](https://github.com/google/fonts/tree/main/ofl/gelasio) (SIL Open Font Licence, see
+`assets/fonts/GELASIO_OFL.txt`).

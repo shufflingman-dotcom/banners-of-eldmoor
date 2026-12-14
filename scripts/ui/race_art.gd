@@ -32,7 +32,7 @@ static func banner(fid: String) -> Texture2D:
 	return _tex("res://assets/banners/%s.png" % fid)
 
 
-## Painted wind-loop sprite sheet for a race, or {} if it has none (Men use the waving strip banner).
+## Painted wind-loop sprite sheet for a race, or {} if it has none (the waving strip banner is used then).
 ## Keys: tex, columns, rows, frames, fps, foot (fraction of a cell), aspect (cell w / h), cell (px).
 static func anim(fid: String) -> Dictionary:
 	var key := "anim:" + fid

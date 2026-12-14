@@ -90,5 +90,23 @@
       73.5,
       -152.0
     ]
+  },
+  "Men": {
+    "source": "Title Menu Source Kit (men-motion.webp)",
+    "sprite_sheet": "Men - Painted Banner Sprite Sheet.png",
+    "cell_size": [
+      288,
+      336
+    ],
+    "columns": 6,
+    "rows": 4,
+    "frame_count": 24,
+    "fps": 12,
+    "loop_mode": "forward",
+    "order": "left to right, top to bottom",
+    "pole_foot_canvas_xy": [
+      70.0,
+      320
+    ]
   }
 }
