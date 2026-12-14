@@ -21,6 +21,10 @@ var marks_tex: ImageTexture
 var selected := -1
 var targets: Array = []
 var input_enabled := true
+## False if this device could not run the province shader (seen on iPhone): the
+## painted map then shows plain, and the HUD marks targets with buttons instead.
+var shader_ok := true
+signal shader_checked(ok: bool)
 
 ## How quickly the camera settles (per second). Higher is snappier, lower is floatier.
 const ZOOM_EASE := 13.0
@@ -57,7 +61,7 @@ func _ready() -> void:
 	sprite.centered = false
 	var mat := ShaderMaterial.new()
 	_mat = mat
-	mat.shader = load("res://shaders/map.gdshader")
+	mat.shader = load("res://shaders/map_painted.gdshader" if _painted_hd else "res://shaders/map.gdshader")
 	var id_tex: Texture2D = load("res://assets/map/province_ids.png")
 	id_image = id_tex.get_image()
 	if id_image.is_compressed():
@@ -68,7 +72,8 @@ func _ready() -> void:
 	mat.set_shader_parameter("field_map", load("res://assets/map/province_field.png"))
 	mat.set_shader_parameter("noise_map", load("res://assets/map/noise.png"))
 	# Mip level that averages about 12 map units of the painted map (used to keep its relief).
-	mat.set_shader_parameter("relief_lod", 3.6 + log(sprite.texture.get_width() / Game.map_size.x) / log(2.0))
+	if not _painted_hd:
+		mat.set_shader_parameter("relief_lod", 3.6 + log(sprite.texture.get_width() / Game.map_size.x) / log(2.0))
 	mat.set_shader_parameter("map_px", Game.map_size)
 	pal_image = Image.create(256, 1, false, Image.FORMAT_RGBA8)
 	pal_tex = ImageTexture.create_from_image(pal_image)
@@ -93,6 +98,52 @@ func _ready() -> void:
 	camera.position = Game.map_size / 2
 	Perf.setup()
 	refresh()
+	if DisplayServer.get_name() != "headless":
+		_probe_shader.call_deferred()
+
+
+## Draws the map with its shader and without into a tiny off-screen picture and
+## looks at it. If a browser cannot run the shader (or hold the big painting),
+## the map would be blank, so fall back to what does draw.
+func _probe_shader() -> void:
+	var sub := SubViewport.new()
+	sub.size = Vector2i(16, 8)
+	sub.transparent_bg = true
+	sub.disable_3d = true
+	sub.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(sub)
+	for i in 2:
+		var s := Sprite2D.new()
+		s.texture = sprite.texture
+		s.centered = false
+		s.scale = Vector2(8.0, 8.0) / sprite.texture.get_size()
+		s.position = Vector2(8.0 * i, 0.0)
+		if i == 0:
+			s.material = sprite.material
+		sub.add_child(s)
+	for k in 4:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := sub.get_texture().get_image()
+	sub.queue_free()
+	if img == null or img.is_empty():
+		return
+	var shaded := img.get_pixel(4, 4).a > 0.5
+	var plain := img.get_pixel(12, 4).a > 0.5
+	print("Map check: shader %s, painting %s" % ["ok" if shaded else "FAILED", "ok" if plain else "FAILED"])
+	if not plain and _painted_hd:
+		# The 4096 px painting did not load: use the 2048 px map art instead.
+		sprite.texture = load("res://assets/map/terrain.png")
+		sprite.scale = Game.map_size / sprite.texture.get_size()
+	if not shaded:
+		shader_ok = false
+		sprite.material = null
+	shader_checked.emit(shader_ok)
+
+
+## Map point -> position in the viewport (the same units the HUD uses).
+func world_to_screen(world: Vector2) -> Vector2:
+	return (world - camera.position) * camera.zoom.x + get_viewport_rect().size * 0.5
 
 
 ## Close-up ground tiles (painted ones from assets/map/ground/ win over the generated stand-ins).
@@ -101,11 +152,10 @@ func _setup_ground(mat: ShaderMaterial) -> void:
 	var tp := Image.create(256, 1, false, Image.FORMAT_RGBA8)
 	for p in Game.provinces:
 		tp.set_pixel(p["id"] + 1, 0, Color((order.find(p["terrain"]) + 1) / 8.0, 0, 0, 1))
-	mat.set_shader_parameter("terrain_pal", ImageTexture.create_from_image(tp))
 	# Ollie's hand-painted world map shows at every zoom, so the tiles stay off (and unloaded).
 	if _painted_hd:
-		mat.set_shader_parameter("has_ground", false)
-		return
+		return  # map_painted.gdshader has no ground tiles at all
+	mat.set_shader_parameter("terrain_pal", ImageTexture.create_from_image(tp))
 	var all_there := true
 	for pair in [["g_grass", "ground_grass"], ["g_meadow", "ground_meadow"], ["g_forest", "ground_forest"], ["g_hills", "ground_hills"],
 			["g_rock", "ground_rock"], ["g_marsh", "ground_marsh"], ["g_sand", "ground_sand"]]:
