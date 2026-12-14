@@ -67,7 +67,7 @@ func _village(pid: int) -> Dictionary:
 	var inside := func(q: Vector2) -> bool: return view.province_at(q) == pid and not view.is_water_art(q)
 	var v := {"houses": [], "fields": [], "pastures": [], "mill": null, "walkers": [], "smoke": [], "plaza": c + Vector2(0, 4)}
 	# Houses in a loose ring around the castle/plaza.
-	var want := clampi(int(p["pop"] / 22.0), 4, 16)
+	var want := clampi(int(p["pop"] / (22.0 * Data.SCALE)), 4, 16)
 	var tries := 0
 	while v["houses"].size() < want and tries < 300:
 		tries += 1

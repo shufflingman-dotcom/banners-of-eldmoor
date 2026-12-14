@@ -1,6 +1,7 @@
 class_name Counter
 extends HBoxContainer
-## Touch-friendly number picker: [0] [-10] [-] value [+] [+10] [Max]
+## Touch-friendly number picker: [0] [-100] [-10] value [+10] [+100] [Max]
+## Armies run to the thousands, so the steps are big; Max and 0 do the rest.
 
 signal changed(value: int)
 
@@ -15,17 +16,17 @@ func _init(maxv: int, start := 0) -> void:
 	var zero := UIKit.small_button("0", func(): _set_value(0))
 	zero.name = "Zero"
 	add_child(zero)
+	add_child(UIKit.small_button("-100", func(): _set_value(value - 100)))
 	add_child(UIKit.small_button("-10", func(): _set_value(value - 10)))
-	add_child(UIKit.small_button("-", func(): _set_value(value - 1)))
-	_label = UIKit.label(str(value), 22, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
-	_label.custom_minimum_size = Vector2(56, 0)
+	_label = UIKit.label(UIKit.num(value), 22, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
+	_label.custom_minimum_size = Vector2(84, 0)
 	add_child(_label)
-	add_child(UIKit.small_button("+", func(): _set_value(value + 1)))
 	add_child(UIKit.small_button("+10", func(): _set_value(value + 10)))
+	add_child(UIKit.small_button("+100", func(): _set_value(value + 100)))
 	add_child(UIKit.small_button("Max", func(): _set_value(max_value)))
 
 
-## On narrow screens (phones at touch size) drop the [0] button: [-10] and
+## On narrow screens (phones at touch size) drop the [0] button: [-100] and
 ## the value still get there, and the rest keep full-size touch targets.
 func _ready() -> void:
 	get_node("Zero").visible = get_viewport_rect().size.x >= 1100.0 or not Settings.is_touch_device()
@@ -38,5 +39,5 @@ func set_max(m: int) -> void:
 
 func _set_value(v: int) -> void:
 	value = clampi(v, 0, max_value)
-	_label.text = str(value)
+	_label.text = UIKit.num(value)
 	changed.emit(value)

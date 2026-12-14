@@ -180,7 +180,7 @@ func show_lord(l: Dictionary) -> void:
 	title.text = ("The House of %s" % l["house"]).to_upper()
 	subtitle.text = RaceArt.SUBTITLE.get(f, Data.faction(f)["name"])
 	lord_line.text = "Lord %s" % l["name"]
-	stat_values["Gold"].text = str(l["gold"])
+	stat_values["Gold"].text = UIKit.num(l["gold"])
 	stat_values["Season"].text = "%s, Yr %d" % [Data.SEASONS[Game.season], Game.year]
 	stat_values["Provinces"].text = "%02d" % Game.province_count(l["id"])
-	stat_values["Warband"].text = str(Game.lord_men(l["id"]))
+	stat_values["Warband"].text = UIKit.num(Game.lord_men(l["id"]))

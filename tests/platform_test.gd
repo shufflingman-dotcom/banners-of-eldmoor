@@ -43,15 +43,16 @@ func _run() -> void:
 		cfg.append({"name": "L%d" % i, "house": "H%d" % i, "faction": Data.FACTION_ORDER[i], "ai": i != 0, "color": Data.LORD_COLORS[i]})
 	game.new_game(cfg, 2)
 	var cap: Dictionary = game.provinces[game.lords[0]["capital"]]
-	cap["wood"] = 999; cap["stone"] = 999; cap["iron"] = 999
-	game.lords[0]["gold"] = 5000
+	var k := int(load("res://scripts/data.gd").get_script_constant_map().get("SCALE", 1))
+	cap["wood"] = 999 * k; cap["stone"] = 999 * k; cap["iron"] = 999 * k
+	game.lords[0]["gold"] = 5000 * k
 	game.build(cap)
 	_check(platform.is_unlocked("STONE_WALLS"), "building a castle unlocks STONE_WALLS")
 	game.state_changed.emit()
-	_check(platform.is_unlocked("WAR_CHEST"), "5000 gold unlocks WAR_CHEST")
+	_check(platform.is_unlocked("WAR_CHEST"), "a big treasury unlocks WAR_CHEST")
 	var tgt: int = cap["neighbors"].filter(func(n): return game.provinces[n]["owner"] != 0)[0]
-	cap["army"] = {"knights": 400}
-	var b = game.move_army(cap, game.provinces[tgt], {"knights": 400})
+	cap["army"] = {"knights": 400 * k}
+	var b = game.move_army(cap, game.provinces[tgt], {"knights": 400 * k})
 	b.resolve_all()
 	game.conclude_battle(b)
 	_check(b.winner == "attacker" and platform.is_unlocked("FIRST_BLOOD"), "winning an attack unlocks FIRST_BLOOD")

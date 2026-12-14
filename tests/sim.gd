@@ -29,9 +29,18 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var gs = main.ui_root.get_child(main.ui_root.get_child_count() - 1)
+	# Tutorial: step 2 waits for the capital to be selected.
+	gs._start_tutorial()
+	await process_frame
+	gs.tutorial._advance()
+	var tut_step: int = gs.tutorial.step
 	gs.selected = game.lords[0]["capital"]
 	gs._dirty = true
 	await process_frame
+	await process_frame
+	print("tutorial advanced on selecting capital: ", gs.tutorial.step == tut_step + 1)
+	if gs.tutorial.step != tut_step + 1:
+		push_error("tutorial did not advance")
 	gs._show_sell()
 	gs._show_hire()
 	gs._show_build()
