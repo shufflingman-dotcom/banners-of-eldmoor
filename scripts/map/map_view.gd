@@ -31,7 +31,11 @@ var _time := 0.0
 
 func _ready() -> void:
 	sprite = Sprite2D.new()
-	sprite.texture = load("res://assets/map/terrain.png")
+	# The painted HD map (2 px per map unit) when it has been built, else the original art.
+	var hd := "res://assets/map/terrain_hd.jpg"
+	sprite.texture = load(hd) if ResourceLoader.exists(hd) else load("res://assets/map/terrain.png")
+	sprite.scale = Game.map_size / sprite.texture.get_size()
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.centered = false
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://shaders/map.gdshader")
@@ -125,7 +129,8 @@ var terrain_image: Image
 ## True where the painted map shows water (sea, lakes, rivers).
 func is_water_art(world: Vector2) -> bool:
 	if terrain_image == null:
-		terrain_image = sprite.texture.get_image()
+		# Always the 1 px-per-unit art, whose water colours this test was tuned for.
+		terrain_image = (load("res://assets/map/terrain.png") as Texture2D).get_image()
 		if terrain_image.is_compressed():
 			terrain_image.decompress()
 	var x := clampi(int(world.x), 0, terrain_image.get_width() - 1)

@@ -272,3 +272,4 @@ def render_terrain(OUT, W, H, land, pid, kinds, elev, moist, dist_coast, fractal
     vig = np.clip(1.15 - 0.35 * (((xx - W / 2) / (W / 2)) ** 2 + ((yy - H / 2) / (H / 2)) ** 2), 0.7, 1.0)
     arr = np.array(out.convert("RGB")).astype(float) * vig[..., None]
     Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).save(f"{OUT}/assets/map/terrain.png", optimize=True)
+    return {"riv": riv}
