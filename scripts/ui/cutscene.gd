@@ -1,0 +1,112 @@
+class_name Cutscene
+extends ColorRect
+## A full-screen video (Ogg Theora, built by tools/video/build_video.sh) that
+## plays once over everything. Tap, click or press a key to skip it.
+
+signal finished
+
+const DARK_ELVES_VICTORY := "res://assets/video/dark_elves_victory.ogv"
+
+var path := ""
+var _player: VideoStreamPlayer
+var _skip_lbl: Label
+var _age := 0.0
+var _done := false
+var _last_pos := -1.0
+var _still := 0.0
+
+
+func _init(video_path: String) -> void:
+	path = video_path
+
+
+## True when this video was shipped with the game (so callers can skip quietly if not).
+static func available(video_path: String) -> bool:
+	return ResourceLoader.exists(video_path)
+
+
+## Dark Elves attacked an army and won the field.
+static func dark_elves_won(b: Battle) -> bool:
+	if not b.finished or b.winner != "attacker" or b.attacker_lord < 0:
+		return false
+	if Game.lords[b.attacker_lord]["faction"] != "darkelves":
+		return false
+	return Battle.total(b.def_start) > 0
+
+
+func _ready() -> void:
+	color = Color.BLACK
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var stream = load(path) if available(path) else null
+	if stream == null:
+		_finish.call_deferred()
+		return
+	var box := AspectRatioContainer.new()
+	box.ratio = 16.0 / 9.0
+	box.stretch_mode = AspectRatioContainer.STRETCH_FIT
+	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(box)
+	_player = VideoStreamPlayer.new()
+	_player.stream = stream
+	_player.expand = true
+	_player.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_player.bus = "Master"
+	box.add_child(_player)
+	_player.finished.connect(_finish)
+	_skip_lbl = UIKit.label("Tap to skip", 18, Color(1, 1, 1, 0.75), HORIZONTAL_ALIGNMENT_RIGHT)
+	_skip_lbl.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_skip_lbl.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_skip_lbl.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_skip_lbl.offset_right = -16
+	_skip_lbl.offset_bottom = -10
+	add_child(_skip_lbl)
+	Sound.duck_music(6.0)
+	_player.play()
+
+
+func _process(delta: float) -> void:
+	_age += delta
+	if _skip_lbl:
+		_skip_lbl.modulate.a = clampf(1.0 - (_age - 2.5), 0.0, 1.0)
+	if _player == null or _done:
+		return
+	# Some browsers never send "finished" (or cannot decode the video at all):
+	# end at the last frame, or once the picture has stopped moving for a second.
+	var pos := _player.stream_position
+	var length := _player.get_stream_length()
+	if length > 0.0 and pos >= length - 0.12:
+		_finish()
+		return
+	if not is_equal_approx(pos, _last_pos):
+		_last_pos = pos
+		_still = 0.0
+	else:
+		_still += delta
+	if (_age > 1.5 and not _player.is_playing()) or (_age > 2.5 and _still > 1.5) or _age > 30.0:
+		_finish()
+
+
+func _gui_input(event: InputEvent) -> void:
+	if _age < 0.25:
+		return  # the tap that won the battle must not also skip the film
+	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.pressed:
+		accept_event()
+		_finish()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo:
+		get_viewport().set_input_as_handled()
+		_finish()
+
+
+func _finish() -> void:
+	if _done:
+		return
+	_done = true
+	if _player:
+		_player.stop()
+	finished.emit()
+	queue_free()

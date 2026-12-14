@@ -116,6 +116,29 @@ func _run() -> void:
 		await _check(main, slug, "menu", dev)
 		for c in gs.modal_layer.get_children():
 			c.free()
+		# Attack step: picking a target happens on the map.
+		gs.open_guide(2)
+		gs.pick_target_on_map(game.lords[0]["capital"])
+		await create_timer(1.2).timeout
+		await _check(main, slug, "march_on_map", dev)
+		gs._back_from_move()
+		gs.close_guide()
+		gs.map_view.input_enabled = true
+		# A big battle, Dark Elves (lord 2) attacking, so the victory film shows too.
+		var pid: int = game.lords[0]["capital"]
+		var b := Battle.new(2, 0, pid, pid, {"shadeblades": 900, "hexbolts": 700, "halberds": 600, "nightriders": 300, "witchguard": 80}, {"swordsmen": 300, "archers": 300, "pikemen": 200, "militia": 150, "knights": 50}, 0, "plains")
+		gs._run_battle(b)
+		await _check(main, slug, "battle", dev)
+		var bs = gs.modal_layer.get_child(gs.modal_layer.get_child_count() - 1)
+		bs._skip()
+		await _frames(3)
+		if bs._film != null:
+			await create_timer(1.0).timeout
+			await _check(main, slug, "battle_film", dev)
+			bs._film._finish()
+		await _check(main, slug, "battle_end", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
 		main.queue_free()
 		await _frames()
 	report.append("")

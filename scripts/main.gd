@@ -4,6 +4,7 @@ extends Node
 var ui_root: Control
 var map_view: MapView
 var rotate_prompt: RotatePrompt
+var touch: TouchInput
 
 
 func _ready() -> void:
@@ -28,6 +29,9 @@ func _ready() -> void:
 	top.add_child(rotate_prompt)
 	_update_rotate_prompt()
 	get_viewport().size_changed.connect(_update_rotate_prompt)
+	touch = TouchInput.new()
+	touch.main = self
+	add_child(touch)
 	show_title()
 	if Bench.wanted():
 		var b := Bench.new()

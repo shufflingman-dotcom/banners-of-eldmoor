@@ -30,7 +30,9 @@ func _ready() -> void:
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	margin.add_child(v)
-	v.add_child(UIKit.label("Choose the Lords of Eldmoor", 32, UIKit.PARCHMENT, HORIZONTAL_ALIGNMENT_CENTER))
+	var head := UIKit.title_row("Choose the Lords of Eldmoor", UIKit.back_button(func(): main.show_title()), 32)
+	(head.get_child(1) as Label).add_theme_color_override("font_color", UIKit.PARCHMENT)
+	v.add_child(head)
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL

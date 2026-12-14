@@ -45,7 +45,7 @@ func _ready() -> void:
 	center.add_child(panel)
 	var v := VBoxContainer.new()
 	panel.add_child(v)
-	v.add_child(UIKit.label("Settings", 28, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+	v.add_child(UIKit.title_row("Settings", UIKit.back_button(_done)))
 	_tabs = HBoxContainer.new()
 	_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(_tabs)
@@ -132,7 +132,7 @@ func _interface_page() -> void:
 	var auto := Settings.ui_scale <= 0.0
 	var current := Settings.effective_ui_scale()
 	# Resizing the UI under a finger mid-drag is jarring: apply on release.
-	var slider_row := _slider("Size", current, 0.8, 1.8, 0.05, func(x):
+	var slider_row := _slider("Size", current, TouchInput.MIN_SCALE, TouchInput.MAX_SCALE, 0.05, func(x):
 		Settings.ui_scale = x
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 			Settings.apply_ui_scale(), "x")
