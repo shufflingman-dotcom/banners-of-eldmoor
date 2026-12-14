@@ -1,0 +1,53 @@
+{
+  "_doc": "Random events. One may strike each lord each season (chance below). scope: province (a random province of the lord that meets the filters) or realm. Filters: seasons [0-3], terrain, min_year, not_capital, max_garrison, min_gold. Effects: pop_pct, army_pct, res {res, v}, res_pct {res, v}, gold, castle_down, revolt, troops {slot, n}, realm_res_pct {res, v}, realm_pop_pct, hero_join. Choices let a human lord decide; computer lords take the first affordable choice.",
+  "chance": 0.3,
+  "events": [
+    {"id": "plague", "title": "Plague!", "text": "A wasting sickness sweeps through {province}. Many people and soldiers die.", "weight": 6, "scope": "province", "good": false,
+     "effects": [{"type": "pop_pct", "v": -30}, {"type": "army_pct", "v": -15}]},
+    {"id": "bandits", "title": "Bandit Raid", "text": "Bandits from the wild lands raid {province}, carrying off grain and timber.", "weight": 8, "scope": "province", "good": false,
+     "effects": [{"type": "res_pct", "res": "food", "v": -50}, {"type": "res_pct", "res": "wood", "v": -50}]},
+    {"id": "revolt", "title": "Bandit Uprising", "text": "With few soldiers to keep order, outlaws seize {province} and declare it free!", "weight": 4, "scope": "province", "good": false, "not_capital": true, "max_garrison": 8,
+     "effects": [{"type": "revolt"}]},
+    {"id": "harvest", "title": "Bumper Harvest", "text": "The fields of {province} groan with grain. The granaries are full.", "weight": 8, "scope": "province", "good": true, "seasons": [1, 2], "terrain": ["plains", "forest", "marsh"],
+     "effects": [{"type": "res", "res": "food", "v": 90}]},
+    {"id": "iron", "title": "Iron Vein Found", "text": "Miners in {province} strike a rich vein of iron ore.", "weight": 5, "scope": "province", "good": true, "terrain": ["hills", "mountains"],
+     "effects": [{"type": "res", "res": "iron", "v": 40}]},
+    {"id": "masons", "title": "Masons' Guild", "text": "A guild of stonemasons settles in {province} and quarries fine stone.", "weight": 4, "scope": "province", "good": true, "terrain": ["hills", "mountains", "plains"],
+     "effects": [{"type": "res", "res": "stone", "v": 45}]},
+    {"id": "caravan", "title": "Merchant Caravan", "text": "A rich caravan passes through {province} and pays handsomely in tolls.", "weight": 7, "scope": "province", "good": true,
+     "effects": [{"type": "gold", "v": 90}]},
+    {"id": "fire", "title": "Fire in the Granary", "text": "A great fire burns through the storehouses of {province}.", "weight": 5, "scope": "province", "good": false,
+     "effects": [{"type": "res_pct", "res": "food", "v": -70}, {"type": "res_pct", "res": "wood", "v": -40}]},
+    {"id": "refugees", "title": "Refugees Arrive", "text": "Families fleeing the wars settle in {province}.", "weight": 6, "scope": "province", "good": true,
+     "effects": [{"type": "pop_pct", "v": 25}]},
+    {"id": "quake", "title": "The Earth Shakes", "text": "An earthquake cracks the walls of {province}.", "weight": 2, "scope": "province", "good": false, "min_castle": 1,
+     "effects": [{"type": "castle_down"}]},
+    {"id": "wolves", "title": "Wolf Packs", "text": "Starving wolves stalk the woods around {province}. Villagers flee.", "weight": 4, "scope": "province", "good": false, "terrain": ["forest", "hills"], "seasons": [3, 0],
+     "effects": [{"type": "pop_pct", "v": -12}]},
+    {"id": "flood", "title": "Floods", "text": "Spring rains flood the lowlands of {province}, ruining the fields.", "weight": 4, "scope": "province", "good": false, "seasons": [0], "terrain": ["plains", "marsh"],
+     "effects": [{"type": "res_pct", "res": "food", "v": -60}, {"type": "pop_pct", "v": -8}]},
+    {"id": "deserters", "title": "Deserters", "text": "Unpaid and homesick, soldiers slip away from {province} in the night.", "weight": 4, "scope": "province", "good": false, "min_garrison": 30,
+     "effects": [{"type": "army_pct", "v": -12}]},
+    {"id": "winter", "title": "The Bitter Winter", "text": "A savage winter grips your whole realm. Stores run low everywhere.", "weight": 4, "scope": "realm", "good": false, "seasons": [3],
+     "effects": [{"type": "realm_res_pct", "res": "food", "v": -25}]},
+    {"id": "festival", "title": "Midsummer Festival", "text": "Your people celebrate a joyful festival. Tribute flows in and new families are born.", "weight": 3, "scope": "realm", "good": true, "seasons": [1],
+     "effects": [{"type": "gold", "v": 60}, {"type": "realm_pop_pct", "v": 5}]},
+    {"id": "relic", "title": "Buried Hoard", "text": "Ploughmen in {province} unearth a hoard of ancient gold from the age of the High Crown.", "weight": 1, "scope": "province", "good": true,
+     "effects": [{"type": "gold", "v": 200}]},
+    {"id": "sellswords", "title": "Sellswords for Hire", "text": "A company of hardened sellswords arrives at {province} and offers to fight for you.", "weight": 5, "scope": "province", "good": true, "min_year": 1,
+     "choices": [
+       {"label": "Hire them (100 gold)", "gold": 100, "effects": [{"type": "troops", "slot": 0, "n": 25}, {"type": "troops", "slot": 3, "n": 10}]},
+       {"label": "Send them away", "effects": []}
+     ]},
+    {"id": "champion", "title": "A Wandering Champion", "text": "A famed warrior rides into {province} and asks to serve under your banner.", "weight": 2, "scope": "province", "good": true, "min_year": 2,
+     "choices": [
+       {"label": "Welcome them (150 gold)", "gold": 150, "effects": [{"type": "hero_join"}]},
+       {"label": "Turn them away", "effects": []}
+     ]},
+    {"id": "tithe", "title": "The Temple Asks a Tithe", "text": "The priests of {province} ask for gold to restore their temple. They promise the people will remember.", "weight": 3, "scope": "province", "good": true,
+     "choices": [
+       {"label": "Give 60 gold", "gold": 60, "effects": [{"type": "pop_pct", "v": 20}]},
+       {"label": "Refuse", "effects": [{"type": "pop_pct", "v": -5}]}
+     ]}
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "_doc": "Hero characters. trait: warlord (+melee), marksman (+ranged), rider (+cavalry), warden (+toughness when defending), raider (+all when attacking, plunders gold), steward (feeds and grows the province they stand in). Every hero also gives +5% to all their troops per level.",
+  "traits": {
+    "warlord": {"name": "Warlord", "desc": "Infantry, spears and elites fight 25% harder."},
+    "marksman": {"name": "Marksman", "desc": "Ranged troops shoot 30% harder."},
+    "rider": {"name": "Horse Lord", "desc": "Cavalry charge 30% harder."},
+    "warden": {"name": "Warden", "desc": "Defenders are 25% tougher when this hero holds the walls."},
+    "raider": {"name": "Raider", "desc": "Attacks hit 15% harder and plunder gold from captured lands."},
+    "steward": {"name": "Steward", "desc": "The province they stay in harvests more and grows faster."}
+  },
+  "levels": [0, 3, 8, 15, 25],
+  "hire_base": 120,
+  "hire_step": 60,
+  "max_per_lord": 3,
+  "heroes": {
+    "men": [
+      {"key": "edric", "name": "Ser Edric Vale", "title": "Knight of the Vale", "trait": "warlord"},
+      {"key": "rowena", "name": "Rowena Thorne", "title": "Captain of Bows", "trait": "marksman"},
+      {"key": "brannoc", "name": "Marshal Brannoc", "title": "Keeper of the Walls", "trait": "warden"}
+    ],
+    "elves": [
+      {"key": "aelith", "name": "Aelith Dawnstrider", "title": "Huntress of Silverglade", "trait": "marksman"},
+      {"key": "thalanor", "name": "Thalanor Greycloak", "title": "Warden of the Glades", "trait": "warden"},
+      {"key": "sylvaine", "name": "Sylvaine Moonbough", "title": "Tender of the Groves", "trait": "steward"}
+    ],
+    "darkelves": [
+      {"key": "vexra", "name": "Vexra Nightveil", "title": "Queen of the Duskfen", "trait": "raider"},
+      {"key": "malachar", "name": "Malachar the Hexlord", "title": "Master of Bolts", "trait": "marksman"},
+      {"key": "ilsyth", "name": "Ilsyth Thornheart", "title": "Rider of Nightmares", "trait": "rider"}
+    ],
+    "goblins": [
+      {"key": "skarn", "name": "Grizzletooth Skarn", "title": "Warboss of the Red Fang", "trait": "raider"},
+      {"key": "grub", "name": "Big Mother Grub", "title": "Queen of the Warrens", "trait": "steward"},
+      {"key": "snikkit", "name": "Snikkit Quickknife", "title": "Wolf Chief", "trait": "rider"}
+    ],
+    "barbarians": [
+      {"key": "hrodvar", "name": "Hrodvar Ironhide", "title": "Chief of the Clans", "trait": "warlord"},
+      {"key": "sigrun", "name": "Sigrun Stormcaller", "title": "Raid Leader", "trait": "rider"},
+      {"key": "ulf", "name": "Old Ulf Greybeard", "title": "Hill Warden", "trait": "warden"}
+    ]
+  }
+}

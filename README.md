@@ -21,6 +21,14 @@ Raise armies, sell your harvest, build castles, and conquer the 128 provinces of
 - **Battles:** ranged units shoot first, then melee. Spears beat cavalry, cavalry beats archers, castles and
   rough terrain help defenders. You can fight round by round, auto-fight, or retreat.
 - **Win:** destroy every rival, or rule two thirds of the realm (85 provinces).
+- **Heroes:** every lord starts with a named hero of their race (15 in all, see `data/heroes.json`). A hero leads
+  the army they stand with, gives it +5% per level plus a trait bonus (Warlord, Marksman, Horse Lord, Warden, Raider,
+  Steward), gains renown and levels by winning, and can be slain or flee when their army loses. Summon up to 3 from the
+  Heroes button; they appear at your capital. When marching, tap the hero button to choose whether they go along.
+- **Random events:** each season a lord may be hit by plague, bandits, floods, a bitter winter, a bumper harvest,
+  an iron strike, sellswords or a wandering champion (some let you choose). All defined in `data/events.json`.
+- **Campaign: The Broken Crown:** five linked story chapters (`data/campaign.json`) with their own goals and deadlines.
+  Ser Edric Vale and the heroes who join him keep their levels from chapter to chapter.
 
 ## Project layout
 ```
@@ -36,6 +44,11 @@ assets/map/               terrain.png + province_ids.png (generated)
 data/provinces.json       province names, terrain, neighbours (generated)
 tools/mapgen/gen.py       regenerates the map (python3 + numpy, scipy, pillow)
 tests/sim.gd              headless smoke test: godot --headless -s res://tests/sim.gd
+tests/content.gd          heroes / events / campaign test: godot --headless -s res://tests/content.gd
+data/heroes.json          hero roster and traits
+data/events.json          random events (weights, filters, effects, choices)
+data/campaign.json        story chapters
+scripts/heroes.gd, events.gd, campaign.gd   the rules for the above
 ```
 
 ## Play in a browser

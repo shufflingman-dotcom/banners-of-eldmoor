@@ -35,6 +35,7 @@ jobs:
         run: |
           ./godot --headless --import || true
           ./godot --headless -s res://tests/sim.gd
+          ./godot --headless -s res://tests/content.gd
       - name: Export web build
         run: |
           mkdir -p build/web
