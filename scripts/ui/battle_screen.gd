@@ -217,13 +217,17 @@ func _back() -> void:
 	_close()
 
 
-func _play_victory_film() -> void:
-	if not Cutscene.available(Cutscene.DARK_ELVES_VICTORY):
+## Plays the winning race's victory film, then runs after_film (the confetti).
+## With no film, after_film runs at once.
+func _play_victory_film(path: String, after_film: Callable) -> void:
+	if path == "" or not Cutscene.available(path):
+		after_film.call()
 		return
-	_film = Cutscene.new(Cutscene.DARK_ELVES_VICTORY)
+	_film = Cutscene.new(path)
 	add_child(_film)
 	_film.finished.connect(func():
 		_film = null
+		after_film.call()
 		if _leaving:
 			_close())
 
@@ -258,10 +262,11 @@ func _update() -> void:
 		if not _announced:
 			_announced = true
 			Sound.play("victory" if won == human_attacker else "defeat")
-			if won == human_attacker:
-				Confetti.burst(get_parent() if get_parent() else self)
 			Sound.duck_music(4.0)
-			if Cutscene.dark_elves_won(battle):
-				_play_victory_film()
+			# Film first, then confetti (on the parent so it outlives this screen).
+			var cheer := func():
+				if won == human_attacker:
+					Confetti.burst(get_parent() if get_parent() else self)
+			_play_victory_film(Cutscene.victory_film(battle), cheer)
 		round_lbl.text = "VICTORY!" if won == human_attacker else "DEFEAT"
 		log_lbl.text = "%s win the field after %d rounds." % ["The attackers" if won else "The defenders", battle.round_no]
