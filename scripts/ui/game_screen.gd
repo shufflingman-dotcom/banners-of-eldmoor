@@ -296,6 +296,7 @@ func _show_hire() -> void:
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
 		col.custom_minimum_size = Vector2(180 if narrow else 250, 0)
+		# Expand so every row's counter lines up, however long the stat line is.
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col.add_child(UIKit.label("%s  (have %d)" % [u["name"], p["army"].get(u["id"], 0)], 18))
 		var iron_txt := "" if u["iron"] == 0 else " + %d iron" % u["iron"]
