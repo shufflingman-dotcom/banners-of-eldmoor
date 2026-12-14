@@ -97,6 +97,10 @@ func _run() -> void:
 		await _check(main, slug, "turn_start", dev)
 		for c in gs.modal_layer.get_children():
 			c.free()
+		for gi in gs.guide.STEPS.size():
+			gs.open_guide(gi)
+			await _check(main, slug, "guide_" + gs.guide.STEPS[gi]["key"], dev)
+		gs.close_guide()
 		gs.map_view.input_enabled = true
 		gs.selected = game.lords[0]["capital"]
 		gs._dirty = true

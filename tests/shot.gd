@@ -35,6 +35,7 @@ func _run() -> void:
 	await _snap("03_turn_start")
 	await create_timer(0.5).timeout
 	gs.modal_layer.get_child(0).queue_free()
+	gs.close_guide()
 	gs.map_view.input_enabled = true
 	gs.map_view.camera.zoom = Vector2(0.62, 0.62)
 	gs.map_view.camera.position = game.map_size / 2

@@ -23,6 +23,7 @@ func _run() -> void:
 	for m in gs.modal_layer.get_children():
 		m.queue_free()
 	gs.map_view.input_enabled = true
+	gs.close_guide()
 	var cap = game.provinces[game.lords[0]["capital"]]
 	for z in [1.2, 2.2, 4.0, 7.0, 12.0]:
 		gs.map_view.camera.zoom = Vector2(z, z)
