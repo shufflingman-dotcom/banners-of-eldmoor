@@ -1,0 +1,871 @@
+{
+  "house_1.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_2.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_3.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_4.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "tree_oak_1.png": {
+    "size_px": [
+      512,
+      576
+    ],
+    "width_on_map": 9,
+    "ground_point": [
+      256.0,
+      540
+    ]
+  },
+  "tree_oak_2.png": {
+    "size_px": [
+      512,
+      576
+    ],
+    "width_on_map": 9,
+    "ground_point": [
+      256.0,
+      540
+    ]
+  },
+  "tree_oak_3.png": {
+    "size_px": [
+      512,
+      576
+    ],
+    "width_on_map": 9,
+    "ground_point": [
+      256.0,
+      540
+    ]
+  },
+  "tree_oak_4.png": {
+    "size_px": [
+      512,
+      576
+    ],
+    "width_on_map": 9,
+    "ground_point": [
+      256.0,
+      540
+    ]
+  },
+  "tree_pine_1.png": {
+    "size_px": [
+      320,
+      512
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      160.0,
+      480
+    ]
+  },
+  "tree_pine_2.png": {
+    "size_px": [
+      320,
+      512
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      160.0,
+      480
+    ]
+  },
+  "tree_pine_3.png": {
+    "size_px": [
+      320,
+      512
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      160.0,
+      480
+    ]
+  },
+  "tree_pine_4.png": {
+    "size_px": [
+      320,
+      512
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      160.0,
+      480
+    ]
+  },
+  "castle_palisade.png": {
+    "size_px": [
+      1024,
+      1024
+    ],
+    "width_on_map": 22,
+    "ground_point": [
+      512.0,
+      960
+    ]
+  },
+  "castle_keep.png": {
+    "size_px": [
+      1024,
+      1024
+    ],
+    "width_on_map": 26,
+    "ground_point": [
+      512.0,
+      960
+    ]
+  },
+  "castle_citadel.png": {
+    "size_px": [
+      1280,
+      1280
+    ],
+    "width_on_map": 34,
+    "ground_point": [
+      640.0,
+      1200
+    ]
+  },
+  "fence_across.png": {
+    "size_px": [
+      256,
+      128
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      128.0,
+      120
+    ]
+  },
+  "fence_away.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "sheep.png": {
+    "size_px": [
+      192,
+      144
+    ],
+    "width_on_map": 2.5,
+    "ground_point": [
+      96.0,
+      135
+    ]
+  },
+  "sheep_grazing.png": {
+    "size_px": [
+      192,
+      144
+    ],
+    "width_on_map": 2.5,
+    "ground_point": [
+      96.0,
+      135
+    ]
+  },
+  "cow.png": {
+    "size_px": [
+      256,
+      192
+    ],
+    "width_on_map": 3.5,
+    "ground_point": [
+      128.0,
+      180
+    ]
+  },
+  "stook_1.png": {
+    "size_px": [
+      96,
+      128
+    ],
+    "width_on_map": 1.5,
+    "ground_point": [
+      48.0,
+      120
+    ]
+  },
+  "rock_1.png": {
+    "size_px": [
+      256,
+      192
+    ],
+    "width_on_map": 4,
+    "ground_point": [
+      128.0,
+      180
+    ]
+  },
+  "rock_2.png": {
+    "size_px": [
+      256,
+      192
+    ],
+    "width_on_map": 4,
+    "ground_point": [
+      128.0,
+      180
+    ]
+  },
+  "rock_3.png": {
+    "size_px": [
+      256,
+      192
+    ],
+    "width_on_map": 4,
+    "ground_point": [
+      128.0,
+      180
+    ]
+  },
+  "rock_4.png": {
+    "size_px": [
+      256,
+      192
+    ],
+    "width_on_map": 4,
+    "ground_point": [
+      128.0,
+      180
+    ]
+  },
+  "coast_rock_1.png": {
+    "size_px": [
+      512,
+      384
+    ],
+    "width_on_map": 10,
+    "ground_point": [
+      256.0,
+      360
+    ]
+  },
+  "coast_rock_2.png": {
+    "size_px": [
+      512,
+      384
+    ],
+    "width_on_map": 10,
+    "ground_point": [
+      256.0,
+      360
+    ]
+  },
+  "coast_rock_3.png": {
+    "size_px": [
+      512,
+      384
+    ],
+    "width_on_map": 10,
+    "ground_point": [
+      256.0,
+      360
+    ]
+  },
+  "coast_rock_4.png": {
+    "size_px": [
+      512,
+      384
+    ],
+    "width_on_map": 10,
+    "ground_point": [
+      256.0,
+      360
+    ]
+  },
+  "bush_1.png": {
+    "size_px": [
+      192,
+      160
+    ],
+    "width_on_map": 3,
+    "ground_point": [
+      96.0,
+      150
+    ]
+  },
+  "bush_2.png": {
+    "size_px": [
+      192,
+      160
+    ],
+    "width_on_map": 3,
+    "ground_point": [
+      96.0,
+      150
+    ]
+  },
+  "bush_3.png": {
+    "size_px": [
+      192,
+      160
+    ],
+    "width_on_map": 3,
+    "ground_point": [
+      96.0,
+      150
+    ]
+  },
+  "bush_4.png": {
+    "size_px": [
+      192,
+      160
+    ],
+    "width_on_map": 3,
+    "ground_point": [
+      96.0,
+      150
+    ]
+  },
+  "flowers_1.png": {
+    "size_px": [
+      128,
+      96
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      90
+    ]
+  },
+  "flowers_2.png": {
+    "size_px": [
+      128,
+      96
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      90
+    ]
+  },
+  "flowers_3.png": {
+    "size_px": [
+      128,
+      96
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      90
+    ]
+  },
+  "flowers_4.png": {
+    "size_px": [
+      128,
+      96
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      90
+    ]
+  },
+  "flowers_5.png": {
+    "size_px": [
+      128,
+      96
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      90
+    ]
+  },
+  "flowers_6.png": {
+    "size_px": [
+      128,
+      96
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      90
+    ]
+  },
+  "castle_ruin.png": {
+    "size_px": [
+      1024,
+      1024
+    ],
+    "width_on_map": 22,
+    "ground_point": [
+      512.0,
+      960
+    ]
+  },
+  "house_stone_1.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_stone_2.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "house_stone_3.png": {
+    "size_px": [
+      512,
+      512
+    ],
+    "width_on_map": 7,
+    "ground_point": [
+      256.0,
+      480
+    ]
+  },
+  "cottage_1.png": {
+    "size_px": [
+      384,
+      384
+    ],
+    "width_on_map": 5,
+    "ground_point": [
+      192.0,
+      360
+    ]
+  },
+  "cottage_2.png": {
+    "size_px": [
+      384,
+      384
+    ],
+    "width_on_map": 5,
+    "ground_point": [
+      192.0,
+      360
+    ]
+  },
+  "cottage_3.png": {
+    "size_px": [
+      384,
+      384
+    ],
+    "width_on_map": 5,
+    "ground_point": [
+      192.0,
+      360
+    ]
+  },
+  "market_stall_1.png": {
+    "size_px": [
+      256,
+      256
+    ],
+    "width_on_map": 5,
+    "ground_point": [
+      128.0,
+      240
+    ]
+  },
+  "market_stall_2.png": {
+    "size_px": [
+      256,
+      256
+    ],
+    "width_on_map": 5,
+    "ground_point": [
+      128.0,
+      240
+    ]
+  },
+  "market_stall_3.png": {
+    "size_px": [
+      256,
+      256
+    ],
+    "width_on_map": 5,
+    "ground_point": [
+      128.0,
+      240
+    ]
+  },
+  "cart_1.png": {
+    "size_px": [
+      256,
+      192
+    ],
+    "width_on_map": 4,
+    "ground_point": [
+      128.0,
+      180
+    ]
+  },
+  "well_1.png": {
+    "size_px": [
+      192,
+      192
+    ],
+    "width_on_map": 3,
+    "ground_point": [
+      96.0,
+      180
+    ]
+  },
+  "props_1.png": {
+    "size_px": [
+      128,
+      128
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      120
+    ]
+  },
+  "props_2.png": {
+    "size_px": [
+      128,
+      128
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      120
+    ]
+  },
+  "props_3.png": {
+    "size_px": [
+      128,
+      128
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      120
+    ]
+  },
+  "props_4.png": {
+    "size_px": [
+      128,
+      128
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      120
+    ]
+  },
+  "props_5.png": {
+    "size_px": [
+      128,
+      128
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      120
+    ]
+  },
+  "props_6.png": {
+    "size_px": [
+      128,
+      128
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      120
+    ]
+  },
+  "watermill_1.png": {
+    "size_px": [
+      768,
+      640
+    ],
+    "width_on_map": 14,
+    "ground_point": [
+      384.0,
+      600
+    ]
+  },
+  "windmill_1.png": {
+    "size_px": [
+      512,
+      768
+    ],
+    "width_on_map": 8,
+    "ground_point": [
+      256.0,
+      720
+    ]
+  },
+  "tree_small_1.png": {
+    "size_px": [
+      384,
+      448
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      192.0,
+      420
+    ]
+  },
+  "tree_small_2.png": {
+    "size_px": [
+      384,
+      448
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      192.0,
+      420
+    ]
+  },
+  "tree_small_3.png": {
+    "size_px": [
+      384,
+      448
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      192.0,
+      420
+    ]
+  },
+  "tree_small_4.png": {
+    "size_px": [
+      384,
+      448
+    ],
+    "width_on_map": 6,
+    "ground_point": [
+      192.0,
+      420
+    ]
+  },
+  "reeds_1.png": {
+    "size_px": [
+      128,
+      128
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      120
+    ]
+  },
+  "reeds_2.png": {
+    "size_px": [
+      128,
+      128
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      120
+    ]
+  },
+  "reeds_3.png": {
+    "size_px": [
+      128,
+      128
+    ],
+    "width_on_map": 2,
+    "ground_point": [
+      64.0,
+      120
+    ]
+  },
+  "stook_2.png": {
+    "size_px": [
+      96,
+      128
+    ],
+    "width_on_map": 1.5,
+    "ground_point": [
+      48.0,
+      120
+    ]
+  },
+  "stook_3.png": {
+    "size_px": [
+      96,
+      128
+    ],
+    "width_on_map": 1.5,
+    "ground_point": [
+      48.0,
+      120
+    ]
+  },
+  "villager_1.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "villager_2.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "villager_3.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "villager_4.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "villager_5.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "villager_6.png": {
+    "size_px": [
+      128,
+      256
+    ],
+    "width_on_map": 1.4,
+    "ground_point": [
+      64.0,
+      240
+    ]
+  },
+  "cow_grazing.png": {
+    "size_px": [
+      256,
+      192
+    ],
+    "width_on_map": 3.5,
+    "ground_point": [
+      128.0,
+      180
+    ]
+  },
+  "goat.png": {
+    "size_px": [
+      192,
+      144
+    ],
+    "width_on_map": 2.5,
+    "ground_point": [
+      96.0,
+      135
+    ]
+  },
+  "goat_grazing.png": {
+    "size_px": [
+      192,
+      144
+    ],
+    "width_on_map": 2.5,
+    "ground_point": [
+      96.0,
+      135
+    ]
+  },
+  "pig.png": {
+    "size_px": [
+      192,
+      144
+    ],
+    "width_on_map": 2.5,
+    "ground_point": [
+      96.0,
+      135
+    ]
+  },
+  "goose.png": {
+    "size_px": [
+      128,
+      128
+    ],
+    "width_on_map": 1.5,
+    "ground_point": [
+      64.0,
+      120
+    ]
+  }
+}

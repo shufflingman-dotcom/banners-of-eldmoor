@@ -27,6 +27,11 @@ func _draw() -> void:
 		var is_cap: bool = o >= 0 and Game.lords[o]["capital"] == p["id"]
 		var s := clampf(inv, 0.32, 2.2)
 		var castle_w := castle_width(p["castle"], s)
+		if p["castle"] <= 0 and o < 0 and p["id"] % 3 == 0 and zoom > 1.2:
+			# Some unclaimed lands keep the ruin of an old stronghold.
+			var ruin := MapArt.pick("castle_ruin", p["id"])
+			if ruin:
+				MapArt.draw(self, ruin, c + Vector2(0, -4) * s, castle_width(1, s), false, Color(1, 1, 1, clampf((zoom - 1.2) / 0.5, 0.0, 1.0)))
 		if p["castle"] > 0:
 			_draw_castle(c + Vector2(0, -6) * s, p["castle"], col, s, p["id"], Game.lords[o]["faction"] if o >= 0 else "")
 		if is_cap:
