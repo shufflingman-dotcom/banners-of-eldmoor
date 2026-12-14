@@ -22,11 +22,25 @@ var selected := -1
 var targets: Array = []
 var input_enabled := true
 
+## How quickly the camera settles (per second). Higher is snappier, lower is floatier.
+const ZOOM_EASE := 13.0
+const GLIDE_EASE := 7.0
+const FLING_FRICTION := 4.5
+
 var _touches := {}  # index -> position
 var _press_pos := Vector2.ZERO
 var _dragged := false
-var _pinch_dist := 0.0
 var _time := 0.0
+# Camera motion. Wheel and button zooms ease towards _zoom_goal while the map point under
+# _zoom_anchor stays put; a released drag keeps sliding at _vel; focus_on glides to _glide_to.
+var _zoom_goal := 0.6
+var _zoom_seen := 0.6
+var _zoom_anchor := Vector2.ZERO
+var _anchor_world := Vector2.ZERO
+var _vel := Vector2.ZERO  # screen px / s
+var _glide_to := Vector2.INF
+var _last_drag_ms := 0
+var _mat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -38,12 +52,19 @@ func _ready() -> void:
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.centered = false
 	var mat := ShaderMaterial.new()
+	_mat = mat
 	mat.shader = load("res://shaders/map.gdshader")
 	var id_tex: Texture2D = load("res://assets/map/province_ids.png")
 	id_image = id_tex.get_image()
 	if id_image.is_compressed():
 		id_image.decompress()
 	mat.set_shader_parameter("id_map", id_tex)
+	# Border, realm and coast distances baked by tools/mapgen/bake_field.py.
+	mat.set_shader_parameter("near_map", load("res://assets/map/province_near.png"))
+	mat.set_shader_parameter("field_map", load("res://assets/map/province_field.png"))
+	mat.set_shader_parameter("noise_map", load("res://assets/map/noise.png"))
+	# Mip level that averages about 12 map units of the painted map (used to keep its relief).
+	mat.set_shader_parameter("relief_lod", 3.6 + log(sprite.texture.get_width() / Game.map_size.x) / log(2.0))
 	mat.set_shader_parameter("map_px", Game.map_size)
 	pal_image = Image.create(256, 1, false, Image.FORMAT_RGBA8)
 	pal_tex = ImageTexture.create_from_image(pal_image)
@@ -66,6 +87,7 @@ func _ready() -> void:
 	camera.make_current()
 	camera.zoom = Vector2.ONE * 0.6
 	camera.position = Game.map_size / 2
+	Perf.setup()
 	refresh()
 
 
@@ -88,12 +110,45 @@ func _setup_ground(mat: ShaderMaterial) -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	var mat := sprite.material as ShaderMaterial
-	mat.set_shader_parameter("time_s", _time)
-	mat.set_shader_parameter("zoom", camera.zoom.x)
-	detail.visible = Settings.map_details
 	if input_enabled:
 		_keyboard_pan(delta)
+	_move_camera(delta)
+	_mat.set_shader_parameter("time_s", _time)
+	_mat.set_shader_parameter("zoom", camera.zoom.x)
+	detail.visible = Settings.map_details
+
+
+## Eases the camera: zoom towards its goal, glide to a focus point, slide after a flick.
+func _move_camera(delta: float) -> void:
+	var z := camera.zoom.x
+	if not is_equal_approx(z, _zoom_seen):
+		_zoom_goal = z  # something set the zoom directly (tests do)
+	var centre := get_viewport_rect().size * 0.5
+	if _glide_to != Vector2.INF:
+		camera.position = camera.position.lerp(_glide_to, 1.0 - exp(-delta * GLIDE_EASE))
+		if camera.position.distance_to(_glide_to) * z < 0.5:
+			camera.position = _glide_to
+			_glide_to = Vector2.INF
+		_zoom_anchor = centre
+		_anchor_world = camera.position
+		_clamp_camera()
+	elif _vel != Vector2.ZERO and _touches.is_empty() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		var step := _vel * delta / z
+		camera.position -= step
+		_anchor_world -= step
+		_vel *= exp(-delta * FLING_FRICTION)
+		if _vel.length() < 12.0:
+			_vel = Vector2.ZERO
+		var before := camera.position
+		_clamp_camera()
+		if before != camera.position:
+			_vel = Vector2.ZERO
+	if absf(_zoom_goal - z) > z * 0.0005:
+		var nz := z * pow(_zoom_goal / z, 1.0 - exp(-delta * ZOOM_EASE))
+		if absf(nz - _zoom_goal) < _zoom_goal * 0.002:
+			nz = _zoom_goal
+		_set_zoom(nz, _zoom_anchor, _anchor_world)
+	_zoom_seen = camera.zoom.x
 
 
 ## Arrow keys / WASD scroll the map (speed from Settings).
@@ -101,7 +156,10 @@ func _keyboard_pan(delta: float) -> void:
 	var dir := Input.get_vector("pan_left", "pan_right", "pan_up", "pan_down")
 	if dir == Vector2.ZERO:
 		return
-	camera.position += dir * 900.0 * Settings.pan_speed * delta / camera.zoom.x
+	var step := dir * 900.0 * Settings.pan_speed * delta / camera.zoom.x
+	_glide_to = Vector2.INF
+	camera.position += step
+	_anchor_world += step
 	_clamp_camera()
 
 
@@ -120,7 +178,7 @@ func refresh() -> void:
 		var m := marks_image.get_pixel(selected + 1, 0)
 		marks_image.set_pixel(selected + 1, 0, Color(m.r, 1, 0, 1))
 	marks_tex.update(marks_image)
-	overlay.queue_redraw()
+	overlay.refresh()
 
 
 var terrain_image: Image
@@ -149,21 +207,27 @@ func province_at(world: Vector2) -> int:
 
 ## Zoom by a factor around the centre of the screen (used by the +/- buttons).
 func zoom_step(factor: float) -> void:
-	var c := get_viewport_rect().size * 0.5
-	var start := camera.zoom.x
-	var end := clampf(start * factor, MIN_ZOOM, MAX_ZOOM)
-	var tw := create_tween()
-	tw.tween_method(func(z: float): _zoom_at(z / camera.zoom.x, c), start, end, 0.25).set_trans(Tween.TRANS_SINE)
+	_zoom_at(factor, get_viewport_rect().size * 0.5)
 
 
+## Glide to a province.
 func focus_on(id: int) -> void:
-	var tw := create_tween()
-	tw.tween_property(camera, "position", Game.provinces[id]["center"], 0.35).set_trans(Tween.TRANS_SINE)
-	tw.tween_callback(_clamp_camera)
+	_glide_to = Game.provinces[id]["center"]
+	_vel = Vector2.ZERO
+
+
+## Put the camera somewhere at once, with no easing.
+func jump_to(pos: Vector2, zoom: float) -> void:
+	_glide_to = Vector2.INF
+	_vel = Vector2.ZERO
+	_zoom_goal = clampf(zoom, MIN_ZOOM, MAX_ZOOM)
+	_zoom_seen = _zoom_goal
+	camera.zoom = Vector2(_zoom_goal, _zoom_goal)
+	camera.position = pos
 
 
 func _screen_to_world(screen: Vector2) -> Vector2:
-	return get_canvas_transform().affine_inverse() * screen
+	return camera.position + (screen - get_viewport_rect().size * 0.5) / camera.zoom.x
 
 
 func _clamp_camera() -> void:
@@ -177,16 +241,54 @@ func _clamp_camera() -> void:
 			camera.position[axis] = clampf(camera.position[axis], lo[axis], hi[axis])
 
 
+## Smooth zoom by `factor`, keeping the map point under `screen_pos` where it is (wheel, buttons).
 func _zoom_at(factor: float, screen_pos: Vector2) -> void:
-	var before := _screen_to_world(screen_pos)
-	var z := clampf(camera.zoom.x * factor, MIN_ZOOM, MAX_ZOOM)
+	_glide_to = Vector2.INF
+	_vel = Vector2.ZERO
+	_zoom_anchor = screen_pos
+	_anchor_world = _screen_to_world(screen_pos)
+	_zoom_goal = clampf(_zoom_goal * factor, MIN_ZOOM, MAX_ZOOM)
+
+
+## Sets the zoom right now so that map point `world` sits under `screen_pos` (pinch follows fingers 1:1).
+func _set_zoom(z: float, screen_pos: Vector2, world: Vector2) -> void:
+	z = clampf(z, MIN_ZOOM, MAX_ZOOM)
 	camera.zoom = Vector2(z, z)
-	force_update_transform()
-	camera.force_update_scroll()
-	var after := _screen_to_world(screen_pos)
-	camera.position += before - after
+	camera.position = world - (screen_pos - get_viewport_rect().size * 0.5) / z
+	_zoom_seen = z
 	_clamp_camera()
-	overlay.queue_redraw()
+
+
+func _zoom_now(factor: float, screen_pos: Vector2, world: Vector2) -> void:
+	_glide_to = Vector2.INF
+	_set_zoom(camera.zoom.x * factor, screen_pos, world)
+	_zoom_goal = camera.zoom.x
+
+
+## Drag the map by a screen distance, remembering the speed for the slide after release.
+func _pan_by(screen_delta: Vector2) -> void:
+	_glide_to = Vector2.INF
+	var step := screen_delta / camera.zoom.x
+	camera.position -= step
+	_anchor_world -= step
+	_clamp_camera()
+	var now := Time.get_ticks_msec()
+	var dt := clampf((now - _last_drag_ms) / 1000.0, 0.004, 0.1)
+	_vel = _vel.lerp(screen_delta / dt, 0.45)
+	_last_drag_ms = now
+
+
+func _press(pos: Vector2) -> void:
+	_press_pos = pos
+	_dragged = false
+	_vel = Vector2.ZERO
+	_last_drag_ms = Time.get_ticks_msec()
+
+
+## Finger or button lifted: keep sliding only if the map was still moving at that moment.
+func _release() -> void:
+	if Time.get_ticks_msec() - _last_drag_ms > 70 or _vel.length() < 60.0:
+		_vel = Vector2.ZERO
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -197,31 +299,37 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			_touches[event.index] = event.position
 			if _touches.size() == 1:
-				_press_pos = event.position
-				_dragged = false
+				_press(event.position)
 			elif _touches.size() == 2:
-				_pinch_dist = _touches.values()[0].distance_to(_touches.values()[1])
 				_dragged = true
+				_vel = Vector2.ZERO
 		else:
 			_touches.erase(event.index)
-			if _touches.is_empty() and not _dragged:
-				_tap(event.position)
+			if _touches.is_empty():
+				if _dragged:
+					_release()
+				else:
+					_tap(event.position)
+			else:
+				_vel = Vector2.ZERO  # one finger of a pinch lifted: no slide
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventScreenDrag:
-		_touches[event.index] = event.position
 		if _touches.size() >= 2:
+			# Pinch: the map points under both fingers follow them, so it zooms and pans together.
+			var was: Array = _touches.values()
+			_touches[event.index] = event.position
 			var pts: Array = _touches.values()
-			var d: float = pts[0].distance_to(pts[1])
-			if _pinch_dist > 0.0:
-				_zoom_at(d / _pinch_dist, (pts[0] + pts[1]) * 0.5)
-			_pinch_dist = d
+			var d0: float = was[0].distance_to(was[1])
+			var d1: float = pts[0].distance_to(pts[1])
+			if d0 > 1.0 and d1 > 1.0:
+				_zoom_now(d1 / d0, (pts[0] + pts[1]) * 0.5, _screen_to_world((was[0] + was[1]) * 0.5))
 		else:
+			_touches[event.index] = event.position
 			if event.position.distance_to(_press_pos) > TAP_SLOP:
 				_dragged = true
 			if _dragged:
-				camera.position -= event.relative / camera.zoom
-				_clamp_camera()
+				_pan_by(event.relative)
 		get_viewport().set_input_as_handled()
 		return
 	# --- keyboard
@@ -240,21 +348,21 @@ func _unhandled_input(event: InputEvent) -> void:
 			_zoom_at(1.0 / wheel, event.position)
 		elif event.button_index == MOUSE_BUTTON_LEFT:
 			if event.pressed:
-				_press_pos = event.position
-				_dragged = false
-			elif not _dragged:
+				_press(event.position)
+			elif _dragged:
+				_release()
+			else:
 				_tap(event.position)
 	elif event is InputEventMouseMotion and (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		if event.position.distance_to(_press_pos) > TAP_SLOP:
 			_dragged = true
 		if _dragged:
-			camera.position -= event.relative / camera.zoom
-			_clamp_camera()
+			_pan_by(event.relative)
 	elif event is InputEventMagnifyGesture:
-		_zoom_at(event.factor, event.position)
+		_zoom_now(event.factor, event.position, _screen_to_world(event.position))
 	elif event is InputEventPanGesture:
-		camera.position += event.delta * 12.0 / camera.zoom
-		_clamp_camera()
+		_pan_by(-event.delta * 12.0)
+		_vel = Vector2.ZERO
 
 
 func _tap(screen: Vector2) -> void:
