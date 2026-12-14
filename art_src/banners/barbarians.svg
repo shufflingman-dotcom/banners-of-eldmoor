@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="360" viewBox="0 0 112 144" preserveAspectRatio="xMidYMid meet">
+ <title>Barbarians map banner</title>
+ <defs><linearGradient id="cloth" x1="0" x2="1" y1="0" y2=".8"><stop stop-color="#ab5439"/><stop offset=".56" stop-color="#672724"/><stop offset=".8" stop-color="#ab5439"/><stop offset="1" stop-color="#672724"/></linearGradient>
+ <linearGradient id="pole"><stop stop-color="#453123"/><stop offset=".45" stop-color="#bc9f6b"/><stop offset="1" stop-color="#58402b"/></linearGradient><clipPath id="flag"><path d="M28 32Q69 34 102 27L103 106L89 114L69 95L51 118L28 110Z"/></clipPath></defs>
+ <ellipse cx="27" cy="134" rx="13" ry="4" fill="#14110e" opacity=".40"/>
+ <path d="M22 16h9v113l-4.5 7-4.5-7z" fill="url(#pole)" stroke="#201812" stroke-width="2.6"/>
+ <path d="M20 20h13v6H20zm0 103h13v6H20z" fill="#ae8b57" stroke="#251a11" stroke-width="1.9"/>
+ <path d="M26.5 4 34 13l-7.5 8L19 13z" fill="#e3a664" stroke="#251a11" stroke-width="2.4"/>
+ <path d="M28 32Q69 34 102 27L103 106L89 114L69 95L51 118L28 110Z" fill="#18130f" opacity=".55" transform="translate(2.4 3.2)"/>
+ <path d="M28 32Q69 34 102 27L103 106L89 114L69 95L51 118L28 110Z" fill="url(#cloth)" stroke="#211814" stroke-width="5" stroke-linejoin="round"/>
+ <path d="M28 32Q69 34 102 27L103 106L89 114L69 95L51 118L28 110Z" fill="none" stroke="#e3a664" stroke-width="2.5" stroke-linejoin="round"/>
+ <g clip-path="url(#flag)"><path d="M32 37Q54 48 102 33M34 101Q52 86 101 98" fill="none" stroke="#fff4d0" opacity=".09" stroke-width="3.8"/><path d="M54 32Q43 59 49 121M83 28Q75 77 90 117" fill="none" stroke="#000000" opacity=".12" stroke-width="6"/><path d="M28 32Q69 34 102 27L103 106L89 114L69 95L51 118L28 110Z" fill="none" stroke="#120d0c" stroke-width="7" opacity=".22" stroke-dasharray="2 3"/></g>
+ <circle cx="29" cy="35" r="2.5" fill="#ebc998" stroke="#372917"/><circle cx="29" cy="97" r="2.5" fill="#ebc998" stroke="#372917"/>
+ 
+<path d="M49 91l30-36M75 92 49 55" stroke="#ffdf9a" stroke-width="5" stroke-linecap="round"/>
+<path d="M66 53q12-3 13-10l12 12q-8 0-9 12l-7-3zm-8 0q-12-3-13-10L33 55q8 0 9 12l7-3z" fill="#ffdf9a"/>
+ </svg>

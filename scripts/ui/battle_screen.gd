@@ -58,8 +58,10 @@ func _ready() -> void:
 	for k in ids:
 		var a := UIKit.label("", 22, UIKit.INK, HORIZONTAL_ALIGNMENT_RIGHT)
 		a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var n := UIKit.label(Data.unit_any(k)["name"], 20, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
-		n.custom_minimum_size = Vector2(240, 0)
+		var n := HBoxContainer.new()
+		n.custom_minimum_size = Vector2(260, 0)
+		n.add_child(UnitPortrait.new("", k, 34))
+		n.add_child(UIKit.label(Data.unit_any(k)["name"], 20, UIKit.WOOD))
 		var d := UIKit.label("", 22, UIKit.INK, HORIZONTAL_ALIGNMENT_LEFT)
 		d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_child(a)

@@ -36,4 +36,4 @@ pointing/emulate_mouse_from_touch=true
 
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
-environment/defaults/default_clear_color=Color(0.11, 0.216, 0.41, 1)
+environment/defaults/default_clear_color=Color(0.06, 0.13, 0.25, 1)

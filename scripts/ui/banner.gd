@@ -19,8 +19,30 @@ func _init(c := Color.RED, e := "cross", sz := 64) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+var animated := true
+var _t := 0.0
+var _phase := randf() * TAU
+
+
+func _process(delta: float) -> void:
+	if animated and is_visible_in_tree():
+		_t += delta
+		queue_redraw()
+
+
 func _draw() -> void:
-	draw_shield(self, Rect2(Vector2.ZERO, size), color, emblem)
+	var fid := RaceArt.fid_for_emblem(emblem)
+	if fid != "" and (RaceArt.banner(fid) != null or not RaceArt.anim(fid).is_empty()):
+		# Painted race banner, standing in the middle of the control.
+		var h := size.y * 0.98
+		var foot := Vector2(size.x * 0.5 - h * 0.8 * (0.62 - RaceArt.BANNER_FOOT.x), size.y * 0.99)
+		Cloth.draw_painted_banner(self, fid, foot, h, _t, _phase, color, false)
+	elif animated:
+		# Leave a little room for the cloth to swing.
+		var r := Rect2(Vector2(size.x * 0.06, size.y * 0.04), size * Vector2(0.88, 0.94))
+		Cloth.draw_hanging_shield(self, r, color, emblem, _t, _phase)
+	else:
+		draw_shield(self, Rect2(Vector2.ZERO, size), color, emblem)
 
 
 static func draw_shield(ci: CanvasItem, r: Rect2, c: Color, em: String) -> void:
