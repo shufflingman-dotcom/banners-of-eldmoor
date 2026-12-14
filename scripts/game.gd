@@ -58,6 +58,8 @@ func new_game(config: Array, diff: int) -> void:
 			"id": i, "name": c["name"], "house": c["house"], "faction": c["faction"],
 			"ai": c["ai"], "color": c["color"], "alive": true, "gold": 200, "capital": -1,
 		})
+		if c.get("legacy_ai", false):
+			lords[i]["legacy_ai"] = true  # balance testing only
 	for p in provinces:
 		p["pop"] = randi_range(60, 160) + (60 if p["terrain"] == "plains" else 0)
 		p["food"] = randi_range(10, 40)
@@ -398,7 +400,10 @@ func _run_from_current() -> int:
 		if not lord["ai"]:
 			state_changed.emit()
 			return current
-		AI.take_turn(current)
+		if lord.get("legacy_ai", false):
+			load("res://tests/ai_legacy.gd").take_turn(current)
+		else:
+			AI.take_turn(current)
 		_check_victory()
 		if winner != -1:
 			state_changed.emit()
