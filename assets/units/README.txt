@@ -1,6 +1,6 @@
 UNIT PORTRAITS - drop painted images here
 
-One PNG per unit, named <unit_id>.png (list below). The game uses any file that exists
+One image per unit, named <unit_id>.jpg (or .png / .webp) (list below). The game uses any file that exists
 and falls back to the code-drawn placeholder for the rest, so they can arrive one at a time.
 
 Format
@@ -20,3 +20,7 @@ Dark Elves:        shadeblades, hexbolts, halberds, nightriders, witchguard
 Goblin Hordes:     stabbers, shortbows, spikegang, wolfriders, cavetrolls
 Barbarian Clans:   axemen, throwers, spearclan, raiders, berserkers
 Neutral:           militia
+
+Shipped files are Ollie's painted portraits (512 x 512 originals), shrunk to 256 x 256 JPG
+(quality 88) so the web/iPhone download stays small (~620 KB for all 26). The game shows them
+at 34-52 px, so 256 px stays sharp on retina screens.
