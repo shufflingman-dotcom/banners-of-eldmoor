@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless balance report: many all-computer games, one lord per race.
 ## Run: godot --headless -s res://tests/balance.gd -- [games] [difficulty] [legacy]
-##   legacy = "mixed": half the lords use the old v0.1 AI, to measure the new AI.
+##   "mixed": half the lords use the old v0.1 AI (tests/ai_legacy.gd), to measure the new AI.
+##   The old AI predates Data.SCALE, so set SCALE to 1 for a fair mixed run.
 
 func _initialize() -> void:
 	call_deferred("_run")

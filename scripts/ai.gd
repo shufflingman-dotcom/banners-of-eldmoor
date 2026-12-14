@@ -6,7 +6,8 @@ class_name AI
 ##   2. fortifies its capital and its most threatened border provinces,
 ##   3. recruits where the danger is, with a unit mix that answers the enemy,
 ##   4. attacks only when a quick war-game says it will probably win,
-##      preferring rich, weak, capital and "rounding off" targets,
+##      preferring rich, weak, capital and "rounding off" targets, and
+##      combines several border armies against a target none could take alone,
 ##   5. sends idle troops from the interior to the border that needs them most.
 ##
 ## Difficulty changes how sure it must be before attacking and its income
@@ -26,6 +27,10 @@ static func take_turn(lord_id: int) -> void:
 	_attack(lord_id)
 	if Game.winner != -1:
 		return
+	if Game.difficulty > 0:
+		_combined_assaults(lord_id)
+		if Game.winner != -1:
+			return
 	_reinforce(lord_id)
 
 
@@ -79,7 +84,7 @@ static func _is_capital(p: Dictionary) -> bool:
 static func _wanted_garrison(p: Dictionary) -> float:
 	var need := _threat(p) * 0.9
 	if _is_capital(p):
-		need = maxf(need * 1.2, 40.0)
+		need = maxf(need * 1.2, 40.0 * Data.SCALE)
 	return need
 
 
@@ -91,19 +96,19 @@ static func _sell_surplus(lord_id: int, owned: Array) -> void:
 	var seasons_left: int = [4, 3, 2, 1][Game.season]
 	for p in owned:
 		var need_per_turn: float = Game.food_upkeep(p["army"]) + p["pop"] * 0.03
-		var keep_food := int(need_per_turn * (seasons_left + 1) + 10)
+		var keep_food := int(need_per_turn * (seasons_left + 1) + 10 * Data.SCALE)
 		if p["food"] > keep_food:
 			Game.sell(p, "food", p["food"] - keep_food)
 		# Hold building materials where a castle might go; sell the rest.
 		var builds: bool = _is_capital(p) or _is_frontier(p)
-		var keep_wood := 40 if builds else 10
-		var keep_stone := 110 if builds else 0
+		var keep_wood := (40 if builds else 10) * Data.SCALE
+		var keep_stone := (110 if builds else 0) * Data.SCALE
 		if p["wood"] > keep_wood:
 			Game.sell(p, "wood", p["wood"] - keep_wood)
 		if p["stone"] > keep_stone:
 			Game.sell(p, "stone", p["stone"] - keep_stone)
 		# Iron feeds the best troops; only sell a real hoard, or when broke.
-		var keep_iron := 60 if lord["gold"] > 40 else 15
+		var keep_iron := (60 if lord["gold"] > 40 * Data.SCALE else 15) * Data.SCALE
 		if p["iron"] > keep_iron:
 			Game.sell(p, "iron", p["iron"] - keep_iron)
 
@@ -113,13 +118,13 @@ static func _build(lord_id: int, owned: Array) -> void:
 	var cap: Dictionary = Game.provinces[lord["capital"]]
 	if cap["owner"] == lord_id and Game.can_build(cap):
 		var nx: Dictionary = Data.CASTLES[cap["castle"] + 1]
-		if lord["gold"] > nx["gold"] + 120:
+		if lord["gold"] > nx["gold"] + 120 * Data.SCALE:
 			Game.build(cap)
 	# Fortify the most valuable threatened border provinces.
-	var exposed := owned.filter(func(p): return p["castle"] < 2 and _threat(p) > _garrison(p) * 0.8 and _threat(p) > 40)
+	var exposed := owned.filter(func(p): return p["castle"] < 2 and _threat(p) > _garrison(p) * 0.8 and _threat(p) > 40 * Data.SCALE)
 	exposed.sort_custom(func(a, b): return a["pop"] > b["pop"])
 	# A rich lord walls its populous provinces too: castles raise taxes.
-	if lord["gold"] > 900:
+	if lord["gold"] > 900 * Data.SCALE:
 		var rest := owned.filter(func(p): return p["castle"] < 2 and not p in exposed)
 		rest.sort_custom(func(a, b): return a["pop"] > b["pop"])
 		exposed.append_array(rest.slice(0, 3))
@@ -127,7 +132,7 @@ static func _build(lord_id: int, owned: Array) -> void:
 		if not Game.can_build(p):
 			continue
 		var nx: Dictionary = Data.CASTLES[p["castle"] + 1]
-		if lord["gold"] > nx["gold"] + 80:
+		if lord["gold"] > nx["gold"] + 80 * Data.SCALE:
 			Game.build(p)
 
 
@@ -192,17 +197,17 @@ static func _recruit(lord_id: int, owned: Array) -> void:
 		for n in p["neighbors"]:
 			var q: Dictionary = Game.provinces[n]
 			if q["owner"] != lord_id:
-				prey = maxf(prey, q["pop"] / (1.0 + Battle.strength(_defenders(q)) * _defence_mult(q) * 0.05))
+				prey = maxf(prey, q["pop"] / (1.0 + Battle.strength(_defenders(q)) * _defence_mult(q) * 0.05 / Data.SCALE))
 		need[p["id"]] = deficit * 2.0 + prey + p["pop"] * 0.1
 	frontier.sort_custom(func(a, b): return need[a["id"]] > need[b["id"]])
-	var rich: bool = lord["gold"] > 600
+	var rich: bool = lord["gold"] > 600 * Data.SCALE
 	var targets := frontier if rich else frontier.slice(0, 5)
 	# Keep a reserve for walls.
 	var reserve := int(lord["gold"] * 0.12)
 	for idx in targets.size():
 		var p: Dictionary = targets[idx]
 		var spendable: int = lord["gold"] - reserve
-		if spendable <= 8:
+		if spendable <= 8 * Data.SCALE:
 			break
 		var share := int(spendable * (0.55 if idx < targets.size() - 1 else 1.0))
 		# Don't strip the land bare: leave people to farm and pay taxes.
@@ -241,7 +246,7 @@ static func _win_odds(lord_id: int, src: Dictionary, q: Dictionary, troops: Dict
 
 
 static func _target_value(lord_id: int, q: Dictionary) -> float:
-	var v: float = q["pop"] * 0.5 + 20.0
+	var v: float = q["pop"] * 0.5 / Data.SCALE + 20.0
 	var t: Dictionary = Data.TERRAIN[q["terrain"]]
 	v += (t["iron"] * 4 + t["stone"] * 2 + t["food"]) * 1.5
 	if _is_capital(q):
@@ -285,10 +290,10 @@ static func _attack(lord_id: int) -> void:
 	var owned := Game.lord_provinces(lord_id)
 	owned.sort_custom(func(a, b): return Battle.strength(a["army"]) > Battle.strength(b["army"]))
 	for p in owned:
-		if p["owner"] != lord_id or p["moved"] or Battle.total(p["army"]) < 8:
+		if p["owner"] != lord_id or p["moved"] or Battle.total(p["army"]) < 8 * Data.SCALE:
 			continue
 		var troops := _troops_to_send(p)
-		if Battle.total(troops) < 6:
+		if Battle.total(troops) < 6 * Data.SCALE:
 			continue
 		var my := Battle.strength(troops)
 		var best = null
@@ -308,7 +313,7 @@ static func _attack(lord_id: int) -> void:
 				odds = _win_odds(lord_id, p, q, troops)
 			if odds < need_odds:
 				continue
-			var score := _target_value(lord_id, q) * odds - d * 0.4
+			var score := _target_value(lord_id, q) * odds - d * 0.4 / Data.SCALE
 			if score > best_score:
 				best_score = score
 				best = q
@@ -320,6 +325,58 @@ static func _attack(lord_id: int) -> void:
 			Game.conclude_battle(b)
 			if Game.winner != -1:
 				return
+
+
+## Several border armies strike the same strong target one after another,
+## each wave wearing the defenders down. Breaks stalemates against big garrisons.
+static func _combined_assaults(lord_id: int) -> void:
+	var need_odds: float = WIN_CHANCE[Game.difficulty]
+	var seen := {}
+	for p in Game.lord_provinces(lord_id):
+		for n in p["neighbors"]:
+			var q: Dictionary = Game.provinces[n]
+			if q["owner"] == lord_id or seen.has(n):
+				continue
+			seen[n] = true
+			var waves := []
+			var total := 0.0
+			for m in q["neighbors"]:
+				var src: Dictionary = Game.provinces[m]
+				if src["owner"] != lord_id or src["moved"]:
+					continue
+				var troops := _troops_to_send(src)
+				if Battle.total(troops) < 6 * Data.SCALE:
+					continue
+				waves.append([src, troops])
+				total += Battle.strength(troops)
+			if waves.size() < 2 or total < Battle.strength(_defenders(q)) * _defence_mult(q) * 0.8:
+				continue
+			waves.sort_custom(func(a, b): return Battle.strength(a[1]) > Battle.strength(b[1]))
+			if _wave_odds(lord_id, q, waves) < need_odds:
+				continue
+			for w in waves:
+				if q["owner"] == lord_id or w[0]["owner"] != lord_id:
+					break
+				var b := Game.move_army(w[0], q, w[1])
+				if b != null:
+					b.resolve_all()
+					Game.conclude_battle(b)
+					if Game.winner != -1:
+						return
+
+
+static func _wave_odds(lord_id: int, q: Dictionary, waves: Array) -> float:
+	var wins := 0
+	for _i in SIM_TRIALS:
+		var defenders := _defenders(q)
+		for w in waves:
+			var b := Battle.new(lord_id, q["owner"], q["id"], w[0]["id"], w[1], defenders, q["castle"], q["terrain"])
+			b.resolve_all()
+			if b.winner == "attacker":
+				wins += 1
+				break
+			defenders = b.def
+	return float(wins) / SIM_TRIALS
 
 
 ## Interior troops march toward the border province that most needs them.
@@ -336,7 +393,7 @@ static func _reinforce(lord_id: int) -> void:
 		for n in f["neighbors"]:
 			var q: Dictionary = Game.provinces[n]
 			if q["owner"] != lord_id:
-				prey = maxf(prey, _target_value(lord_id, q) / (1.0 + Battle.strength(_defenders(q)) * _defence_mult(q) * 0.02))
+				prey = maxf(prey, _target_value(lord_id, q) * Data.SCALE / (1.0 + Battle.strength(_defenders(q)) * _defence_mult(q) * 0.02 / Data.SCALE))
 		need[f["id"]] = deficit + prey
 	for p in owned:
 		if p["moved"] or _is_frontier(p) or Battle.total(p["army"]) == 0:
@@ -352,7 +409,7 @@ static func _reinforce(lord_id: int) -> void:
 		if spare <= 0 or _threat(f) > 0:
 			continue
 		var best := -1
-		var best_need: float = need[f["id"]] + 30.0
+		var best_need: float = need[f["id"]] + 30.0 * Data.SCALE
 		for n in f["neighbors"]:
 			if need.has(n) and need[n] > best_need:
 				best_need = need[n]
@@ -373,7 +430,7 @@ static func _step_towards_need(start: Dictionary, need: Dictionary) -> int:
 	while not queue.is_empty():
 		var cur: int = queue.pop_front()
 		if need.has(cur) and cur != start["id"]:
-			var sc: float = need[cur] - dist[cur] * 15.0
+			var sc: float = need[cur] - dist[cur] * 15.0 * Data.SCALE
 			if sc > best_score:
 				best_score = sc
 				best = cur

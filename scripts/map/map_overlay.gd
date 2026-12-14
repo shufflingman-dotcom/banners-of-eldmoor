@@ -34,12 +34,12 @@ func _draw() -> void:
 		if men > 0 and o >= 0:
 			var fid: String = Game.lords[o]["faction"]
 			# Bigger armies carry bigger standards.
-			var big := clampf(0.9 + men / 400.0, 0.9, 1.35)
+			var big := clampf(0.9 + men / (400.0 * Data.SCALE), 0.9, 1.35)
 			var foot := c + Vector2(26, 4) * s
 			Cloth.draw_painted_banner(self, fid, foot, 52 * s * big, t, p["id"] * 1.7, col, p["moved"])
 		if men > 0 and (o >= 0 or zoom > 0.8):
 			var fs := minf(16.0 * s * zoom, 26.0)
-			_label(c + Vector2(0, 22 * s), str(men), fs, Color(1, 0.95, 0.8) if o >= 0 else Color(0.8, 0.8, 0.8), true)
+			_label(c + Vector2(0, 22 * s), UIKit.short_num(men), fs, Color(1, 0.95, 0.8) if o >= 0 else Color(0.8, 0.8, 0.8), true)
 		if zoom > 0.9:
 			_label(c + Vector2(0, 42 * s), p["name"], minf(14.0 * s * zoom, 22.0), Color(1, 0.97, 0.88), false)
 

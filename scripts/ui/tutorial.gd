@@ -51,11 +51,11 @@ static func set_done(done: bool) -> void:
 
 
 func _ready() -> void:
-	# Bottom-left, beside the sidebar and clear of the province card.
+	# Bottom-left, beside the sidebar and zoom buttons, clear of the province card.
 	anchor_top = 1.0
 	anchor_bottom = 1.0
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
-	offset_left = 240
+	offset_left = 316  # right of the zoom buttons
 	offset_bottom = -10
 	custom_minimum_size = Vector2(400, 0)
 	mouse_filter = Control.MOUSE_FILTER_STOP

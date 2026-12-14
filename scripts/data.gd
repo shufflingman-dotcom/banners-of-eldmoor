@@ -2,6 +2,11 @@ class_name Data
 ## Static game data: factions, units, terrain, castles, prices.
 ## Everything balance-related lives here so it can be tuned in one place.
 
+## Army scale: population, harvests, treasuries and armies are all this many
+## times the v0.1 numbers, so armies run to the thousands. Battle results and
+## race balance don't change with it (losses are proportional).
+const SCALE := 10
+
 const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
 const RESOURCES := ["food", "wood", "stone", "iron"]
 const SELL_PRICE := {"food": 2, "wood": 2, "stone": 3, "iron": 4}
@@ -105,9 +110,9 @@ const TERRAIN := {
 # Castle levels. "def" multiplies defender toughness.
 const CASTLES := [
 	{"name": "None", "gold": 0, "wood": 0, "stone": 0, "iron": 0, "def": 1.0, "tax": 1.0},
-	{"name": "Palisade", "gold": 60, "wood": 30, "stone": 0, "iron": 0, "def": 1.35, "tax": 1.1},
-	{"name": "Keep", "gold": 150, "wood": 20, "stone": 40, "iron": 0, "def": 1.75, "tax": 1.25},
-	{"name": "Citadel", "gold": 300, "wood": 30, "stone": 100, "iron": 20, "def": 2.3, "tax": 1.4},
+	{"name": "Palisade", "gold": 60 * SCALE, "wood": 30 * SCALE, "stone": 0, "iron": 0, "def": 1.35, "tax": 1.1},
+	{"name": "Keep", "gold": 150 * SCALE, "wood": 20 * SCALE, "stone": 40 * SCALE, "iron": 0, "def": 1.75, "tax": 1.25},
+	{"name": "Citadel", "gold": 300 * SCALE, "wood": 30 * SCALE, "stone": 100 * SCALE, "iron": 20 * SCALE, "def": 2.3, "tax": 1.4},
 ]
 
 const DIFFICULTY := ["Easy", "Normal", "Hard"]
