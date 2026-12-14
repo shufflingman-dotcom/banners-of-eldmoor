@@ -6,6 +6,14 @@ extends ColorRect
 signal finished
 
 const DARK_ELVES_VICTORY := "res://assets/video/dark_elves_victory.ogv"
+## One victory film per race, played when that race attacks an army and wins.
+const VICTORY_FILMS := {
+	"men": "res://assets/video/men_victory.ogv",
+	"elves": "res://assets/video/elves_victory.ogv",
+	"darkelves": DARK_ELVES_VICTORY,
+	"goblins": "res://assets/video/goblins_victory.ogv",
+	"barbarians": "res://assets/video/barbarians_victory.ogv",
+}
 
 var path := ""
 var _player: VideoStreamPlayer
@@ -25,13 +33,20 @@ static func available(video_path: String) -> bool:
 	return ResourceLoader.exists(video_path)
 
 
+## The film to play after this battle: the attacking race's victory film when
+## the attacker beat a real army, else "" (also "" when the film isn't shipped).
+static func victory_film(b: Battle) -> String:
+	if not b.finished or b.winner != "attacker" or b.attacker_lord < 0:
+		return ""
+	if Battle.total(b.def_start) <= 0:
+		return ""
+	var path: String = VICTORY_FILMS.get(Game.lords[b.attacker_lord]["faction"], "")
+	return path if path != "" and available(path) else ""
+
+
 ## Dark Elves attacked an army and won the field.
 static func dark_elves_won(b: Battle) -> bool:
-	if not b.finished or b.winner != "attacker" or b.attacker_lord < 0:
-		return false
-	if Game.lords[b.attacker_lord]["faction"] != "darkelves":
-		return false
-	return Battle.total(b.def_start) > 0
+	return victory_film(b) == DARK_ELVES_VICTORY
 
 
 func _ready() -> void:
