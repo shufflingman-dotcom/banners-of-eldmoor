@@ -1,6 +1,6 @@
 class_name UnitPortrait
 extends Control
-## Bust of a soldier. If a painted portrait exists at res://assets/units/<unit_id>.png it is used
+## Bust of a soldier. If a painted portrait exists at res://assets/units/<unit_id>.jpg/.png it is used
 ## (see assets/units/README.txt); otherwise a placeholder is drawn in code from a small look table.
 
 const RACE := {
@@ -71,8 +71,12 @@ static var _tex_cache := {}
 ## The painted portrait for a unit, or null if none has been added yet.
 static func painted(uid: String) -> Texture2D:
 	if not _tex_cache.has(uid):
-		var path := "res://assets/units/%s.png" % uid
-		_tex_cache[uid] = load(path) if ResourceLoader.exists(path) else null
+		_tex_cache[uid] = null
+		for ext in ["jpg", "png", "webp"]:
+			var path := "res://assets/units/%s.%s" % [uid, ext]
+			if ResourceLoader.exists(path):
+				_tex_cache[uid] = load(path)
+				break
 	return _tex_cache[uid]
 
 
