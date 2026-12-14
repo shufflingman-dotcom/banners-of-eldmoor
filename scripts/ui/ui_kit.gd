@@ -105,6 +105,25 @@ static func modal(parent: Node, title: String, min_size := Vector2(560, 0)) -> A
 	return [back, v]
 
 
+## 950 -> "950", 1234 -> "1.2k", 25300 -> "25k". For tight spots like map labels.
+static func short_num(n: int) -> String:
+	if n < 1000:
+		return str(n)
+	if n < 10000:
+		return "%.1fk" % (n / 1000.0)
+	return "%dk" % int(n / 1000.0)
+
+
+## 12345 -> "12,345".
+static func num(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return ("-" if n < 0 else "") + s + out
+
+
 static func spacer(h := 8) -> Control:
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(0, h)

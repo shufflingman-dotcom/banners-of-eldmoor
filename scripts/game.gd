@@ -56,14 +56,17 @@ func new_game(config: Array, diff: int) -> void:
 		var c: Dictionary = config[i]
 		lords.append({
 			"id": i, "name": c["name"], "house": c["house"], "faction": c["faction"],
-			"ai": c["ai"], "color": c["color"], "alive": true, "gold": 200, "capital": -1,
+			"ai": c["ai"], "color": c["color"], "alive": true, "gold": 200 * Data.SCALE, "capital": -1,
 		})
+		if c.get("legacy_ai", false):
+			lords[i]["legacy_ai"] = true  # balance testing only
 	for p in provinces:
-		p["pop"] = randi_range(60, 160) + (60 if p["terrain"] == "plains" else 0)
-		p["food"] = randi_range(10, 40)
-		p["wood"] = randi_range(0, 20)
-		p["stone"] = randi_range(0, 15)
-		p["iron"] = randi_range(0, 8)
+		var sc := Data.SCALE
+		p["pop"] = (randi_range(60, 160) + (60 if p["terrain"] == "plains" else 0)) * sc
+		p["food"] = randi_range(10, 40) * sc
+		p["wood"] = randi_range(0, 20) * sc
+		p["stone"] = randi_range(0, 15) * sc
+		p["iron"] = randi_range(0, 8) * sc
 		p["army"] = {"militia": _militia_for(p)}
 	_place_capitals()
 	current = 0
@@ -99,10 +102,10 @@ func _place_capitals() -> void:
 		lord["capital"] = cap["id"]
 		_claim(cap, i)
 		cap["castle"] = 2
-		cap["pop"] = 220
-		cap["food"] = 60
-		cap["wood"] = 30
-		cap["stone"] = 20
+		cap["pop"] = 220 * Data.SCALE
+		cap["food"] = 60 * Data.SCALE
+		cap["wood"] = 30 * Data.SCALE
+		cap["stone"] = 20 * Data.SCALE
 		cap["army"] = _starter_army(lord["faction"])
 		var n := 0
 		for nid in cap["neighbors"]:
@@ -119,7 +122,7 @@ func _starter_army(fid: String) -> Dictionary:
 	var army := {}
 	for j in units.size():
 		var u: Dictionary = units[j]
-		var c := int(budget[j] / u["gold"])
+		var c := int(budget[j] * Data.SCALE / u["gold"])
 		if c > 0:
 			army[u["id"]] = c
 	return army
@@ -226,14 +229,14 @@ func _feed_realm(lord_id: int) -> void:
 		for p in owned:
 			for k in p["army"].keys():
 				p["army"][k] = int(p["army"][k] * 0.92)
-			p["pop"] = maxi(20, int(p["pop"] * 0.97))
+			p["pop"] = maxi(20 * Data.SCALE, int(p["pop"] * 0.97))
 			_clean_army(p)
 		if not lords[lord_id]["ai"]:
 			chronicle.append("Famine! Your granaries are empty and soldiers desert. Keep more food.")
 
 
 func _pop_cap(p: Dictionary) -> int:
-	return {"plains": 450, "forest": 300, "hills": 300, "mountains": 200, "marsh": 220}[p["terrain"]] + p["castle"] * 60
+	return ({"plains": 450, "forest": 300, "hills": 300, "mountains": 200, "marsh": 220}[p["terrain"]] + p["castle"] * 60) * Data.SCALE
 
 
 func _clean_army(p: Dictionary) -> void:
@@ -398,7 +401,10 @@ func _run_from_current() -> int:
 		if not lord["ai"]:
 			state_changed.emit()
 			return current
-		AI.take_turn(current)
+		if lord.get("legacy_ai", false):
+			load("res://tests/ai_legacy.gd").take_turn(current)
+		else:
+			AI.take_turn(current)
 		_check_victory()
 		if winner != -1:
 			state_changed.emit()
@@ -424,7 +430,7 @@ func _advance_index() -> void:
 func _regrow_free_folk() -> void:
 	for p in provinces:
 		if p["owner"] == -1:
-			p["army"]["militia"] = mini(_militia_for(p), p["army"].get("militia", 0) + 4)
+			p["army"]["militia"] = mini(_militia_for(p), p["army"].get("militia", 0) + 4 * Data.SCALE)
 
 
 func human_count() -> int:

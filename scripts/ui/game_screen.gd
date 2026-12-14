@@ -24,6 +24,8 @@ func _ready() -> void:
 	_build_card()
 	_build_mode_bar()
 	_build_zoom_buttons()
+	if not Tutorial.is_done() and Game.human_count() == 1:
+		_start_tutorial()
 	modal_layer = Control.new()
 	modal_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -132,7 +134,7 @@ func _fill_card() -> void:
 	x.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(x)
 	head.add_child(UIKit.button("X", _deselect, 48, 44))
-	card_box.add_child(UIKit.label("%s · %d people · %s" % [Data.TERRAIN[p["terrain"]]["name"], p["pop"], "No castle" if p["castle"] == 0 else Data.CASTLES[p["castle"]]["name"]], 16))
+	card_box.add_child(UIKit.label("%s · %s people · %s" % [Data.TERRAIN[p["terrain"]]["name"], UIKit.num(p["pop"]), "No castle" if p["castle"] == 0 else Data.CASTLES[p["castle"]]["name"]], 16))
 	if mine:
 		card_box.add_child(UIKit.label("Food %d · Wood %d · Stone %d · Iron %d" % [p["food"], p["wood"], p["stone"], p["iron"]], 16))
 	var army: Dictionary = p["army"]
@@ -283,9 +285,9 @@ func _show_hire() -> void:
 			g += c["gold"]
 			iron += c["iron"]
 			men += counters[uid].value
-		cost_lbl.text = "Cost: %d gold, %d iron, %d men" % [g, iron, men]
+		cost_lbl.text = "Cost: %s gold, %s iron, %s men" % [UIKit.num(g), UIKit.num(iron), UIKit.num(men)]
 		hire_btn.disabled = men == 0 or g > lord["gold"] or iron > p["iron"] or men > Game.max_recruits(p)
-	info.text = "Treasury %d gold · Iron here %d · Men willing to serve %d" % [lord["gold"], p["iron"], Game.max_recruits(p)]
+	info.text = "Treasury %s gold · Iron here %s · Men willing to serve %s" % [UIKit.num(lord["gold"]), UIKit.num(p["iron"]), UIKit.num(Game.max_recruits(p))]
 	for u in Data.faction(fid)["units"]:
 		var row := HBoxContainer.new()
 		row.add_child(UnitPortrait.new(fid, u["id"], 52))
@@ -428,9 +430,27 @@ func _show_menu() -> void:
 			selected = -1
 			_begin_human_turn(true)))
 	v.add_child(UIKit.button("Sound", func(): SoundSettings.open(modal_layer)))
+	v.add_child(UIKit.button("Show Tutorial", func():
+		_close(m[0])
+		_start_tutorial()))
 	v.add_child(UIKit.button("Quit to Title", func(): main.show_title()))
 	v.add_child(UIKit.button("Back to Game", func(): _close(m[0])))
 	v.add_child(status)
+
+
+# ------------------------------------------------------------ tutorial
+
+var tutorial: Tutorial
+
+
+func _start_tutorial() -> void:
+	if is_instance_valid(tutorial):
+		tutorial.queue_free()
+	tutorial = Tutorial.new()
+	tutorial.gs = self
+	add_child(tutorial)
+	if modal_layer:
+		move_child(modal_layer, -1)  # dialogs stay above the tutorial
 
 
 # ------------------------------------------------------------ turns
@@ -462,7 +482,7 @@ func _begin_human_turn(first: bool) -> void:
 		b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		v.add_child(b)
 		v.add_child(UIKit.label("%s, Lord %s of %s" % [Game.season_name(), l["name"], l["house"]], 22, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
-		v.add_child(UIKit.label("Your treasury holds %d gold." % l["gold"], 18, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
+		v.add_child(UIKit.label("Your treasury holds %s gold." % UIKit.num(l["gold"]), 18, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
 		if news.is_empty():
 			v.add_child(UIKit.label("All is quiet in the realm.", 16, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER))
 		else:
