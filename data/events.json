@@ -36,17 +36,17 @@
      "effects": [{"type": "gold", "v": 200}]},
     {"id": "sellswords", "title": "Sellswords for Hire", "text": "A company of hardened sellswords arrives at {province} and offers to fight for you.", "weight": 5, "scope": "province", "good": true, "min_year": 1,
      "choices": [
-       {"label": "Hire them (100 gold)", "gold": 100, "effects": [{"type": "troops", "slot": 0, "n": 25}, {"type": "troops", "slot": 3, "n": 10}]},
+       {"label": "Hire them ({gold} gold)", "gold": 100, "effects": [{"type": "troops", "slot": 0, "n": 25}, {"type": "troops", "slot": 3, "n": 10}]},
        {"label": "Send them away", "effects": []}
      ]},
     {"id": "champion", "title": "A Wandering Champion", "text": "A famed warrior rides into {province} and asks to serve under your banner.", "weight": 2, "scope": "province", "good": true, "min_year": 2,
      "choices": [
-       {"label": "Welcome them (150 gold)", "gold": 150, "effects": [{"type": "hero_join"}]},
+       {"label": "Welcome them ({gold} gold)", "gold": 150, "effects": [{"type": "hero_join"}]},
        {"label": "Turn them away", "effects": []}
      ]},
     {"id": "tithe", "title": "The Temple Asks a Tithe", "text": "The priests of {province} ask for gold to restore their temple. They promise the people will remember.", "weight": 3, "scope": "province", "good": true,
      "choices": [
-       {"label": "Give 60 gold", "gold": 60, "effects": [{"type": "pop_pct", "v": 20}]},
+       {"label": "Give {gold} gold", "gold": 60, "effects": [{"type": "pop_pct", "v": 20}]},
        {"label": "Refuse", "effects": [{"type": "pop_pct", "v": -5}]}
      ]}
   ]

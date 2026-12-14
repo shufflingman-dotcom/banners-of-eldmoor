@@ -1,7 +1,7 @@
 class_name UnitPortrait
 extends Control
-## Painted-style bust of a soldier, drawn in code from a small look table.
-## Each race has its own skin, ears and armour; each unit its helm, weapon and mount.
+## Bust of a soldier. If a painted portrait exists at res://assets/units/<unit_id>.png it is used
+## (see assets/units/README.txt); otherwise a placeholder is drawn in code from a small look table.
 
 const RACE := {
 	"men": {"skin": Color(0.93, 0.76, 0.62), "ears": "round", "armour": Color(0.62, 0.64, 0.68), "cloth": Color(0.55, 0.12, 0.12), "bg": Color(0.42, 0.36, 0.28)},
@@ -65,7 +65,28 @@ static func faction_of(uid: String) -> String:
 	return ""
 
 
+static var _tex_cache := {}
+
+
+## The painted portrait for a unit, or null if none has been added yet.
+static func painted(uid: String) -> Texture2D:
+	if not _tex_cache.has(uid):
+		var path := "res://assets/units/%s.png" % uid
+		_tex_cache[uid] = load(path) if ResourceLoader.exists(path) else null
+	return _tex_cache[uid]
+
+
 static func draw_portrait(ci: CanvasItem, r: Rect2, fid: String, uid: String) -> void:
+	var tex := painted(uid)
+	if tex:
+		# Centre-crop to a square so any aspect ratio still fills the slot.
+		var tw := float(tex.get_width())
+		var th := float(tex.get_height())
+		var side := minf(tw, th)
+		var src := Rect2((tw - side) / 2.0, (th - side) / 2.0, side, side)
+		ci.draw_texture_rect_region(tex, r, src)
+		ci.draw_rect(r, Color(0.13, 0.09, 0.08), false, maxf(1.0, r.size.x / 40.0))
+		return
 	if fid == "" and uid != "militia":
 		fid = faction_of(uid)
 	var race: Dictionary = RACE.get(fid, RACE[""])

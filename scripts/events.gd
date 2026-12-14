@@ -59,9 +59,9 @@ static func _pick_province(e: Dictionary, lord_id: int) -> int:
 		if e.get("not_capital", false) and p["id"] == lord["capital"]:
 			return false
 		var men := Battle.total(p["army"])
-		if e.has("max_garrison") and men > int(e["max_garrison"]):
+		if e.has("max_garrison") and men > int(e["max_garrison"]) * Data.SCALE:
 			return false
-		if e.has("min_garrison") and men < int(e["min_garrison"]):
+		if e.has("min_garrison") and men < int(e["min_garrison"]) * Data.SCALE:
 			return false
 		if e.has("min_castle") and p["castle"] < int(e["min_castle"]):
 			return false
@@ -84,7 +84,7 @@ static func fire(e: Dictionary, lord_id: int, prov: int) -> void:
 			Game.pending_events.append({"id": e["id"], "lord": lord_id, "prov": prov})
 		else:
 			for i in e["choices"].size():
-				if Game.lords[lord_id]["gold"] >= int(e["choices"][i].get("gold", 0)) + 100 or i == e["choices"].size() - 1:
+				if Game.lords[lord_id]["gold"] >= cost_of(e["choices"][i]) + 100 * Data.SCALE or i == e["choices"].size() - 1:
 					choose(e, lord_id, prov, i)
 					break
 		return
@@ -96,7 +96,7 @@ static func fire(e: Dictionary, lord_id: int, prov: int) -> void:
 ## Applies a human's (or AI's) choice. Returns a line describing what happened.
 static func choose(e: Dictionary, lord_id: int, prov: int, idx: int) -> String:
 	var c: Dictionary = e["choices"][idx]
-	var cost := int(c.get("gold", 0))
+	var cost := cost_of(c)
 	var lord: Dictionary = Game.lords[lord_id]
 	if lord["gold"] < cost:
 		return "You cannot afford that."
@@ -106,6 +106,11 @@ static func choose(e: Dictionary, lord_id: int, prov: int, idx: int) -> String:
 	var out := apply(c["effects"], lord_id, prov)
 	Game.state_changed.emit()
 	return out
+
+
+## Gold price of a choice (data is in pre-scale units, like the rest of the JSON).
+static func cost_of(choice: Dictionary) -> int:
+	return int(choice.get("gold", 0)) * Data.SCALE
 
 
 ## Applies a list of effects. Returns a short summary for the player.
@@ -118,7 +123,7 @@ static func apply(effects: Array, lord_id: int, prov: int) -> String:
 		match fx["type"]:
 			"pop_pct":
 				var d := int(p["pop"] * v / 100.0)
-				p["pop"] = maxi(20, p["pop"] + d)
+				p["pop"] = maxi(20 * Data.SCALE, p["pop"] + d)
 				notes.append("%+d people" % d)
 			"army_pct":
 				var lost := 0
@@ -131,8 +136,9 @@ static func apply(effects: Array, lord_id: int, prov: int) -> String:
 				if lost != 0:
 					notes.append("%+d soldiers" % lost)
 			"res":
-				p[fx["res"]] = maxi(0, p[fx["res"]] + int(v))
-				notes.append("%+d %s" % [int(v), fx["res"]])
+				var amt := int(v) * Data.SCALE
+				p[fx["res"]] = maxi(0, p[fx["res"]] + amt)
+				notes.append("%+d %s" % [amt, fx["res"]])
 			"res_pct":
 				var d := int(p[fx["res"]] * v / 100.0)
 				p[fx["res"]] += d
@@ -152,24 +158,26 @@ static func apply(effects: Array, lord_id: int, prov: int) -> String:
 					sum += d
 				notes.append("%+d people across the realm" % sum)
 			"gold":
-				lord["gold"] = maxi(0, lord["gold"] + int(v))
-				notes.append("%+d gold" % int(v))
+				var amt := int(v) * Data.SCALE
+				lord["gold"] = maxi(0, lord["gold"] + amt)
+				notes.append("%+d gold" % amt)
 			"castle_down":
 				p["castle"] = maxi(0, p["castle"] - 1)
 				notes.append("defences reduced to %s" % ("nothing" if p["castle"] == 0 else Data.CASTLES[p["castle"]]["name"]))
 			"revolt":
 				p["owner"] = -1
-				p["army"] = {"militia": maxi(10, Battle.total(p["army"]) + int(p["pop"] / 6.0))}
+				p["army"] = {"militia": maxi(10 * Data.SCALE, Battle.total(p["army"]) + int(p["pop"] / 6.0))}
 				p["castle"] = maxi(0, p["castle"] - 1)
 				notes.append("%s is lost" % p["name"])
 			"troops":
 				var u: Dictionary = Data.faction(lord["faction"])["units"][int(fx["slot"])]
-				p["army"][u["id"]] = p["army"].get(u["id"], 0) + int(fx["n"])
-				notes.append("+%d %s" % [int(fx["n"]), u["name"]])
+				var n := int(fx["n"]) * Data.SCALE
+				p["army"][u["id"]] = p["army"].get(u["id"], 0) + n
+				notes.append("+%d %s" % [n, u["name"]])
 			"hero_join":
 				var n := Heroes.join_free(lord_id, prov)
 				if n == "":
-					lord["gold"] += 150
+					lord["gold"] += 150 * Data.SCALE
 					notes.append("no hero was free, so the gold is returned")
 				else:
 					notes.append("%s joins your cause" % n)

@@ -6,7 +6,7 @@
       "id": "c1",
       "title": "I. The Red Fang",
       "intro": "Twenty winters ago the High Crown of Eldmoor was shattered, and the old kingdom broke into squabbling lordships.\n\nNow goblins of the Red Fang pour from the hills and burn the villages of the Vale. Their warboss, Grizzletooth Skarn, swears he will gnaw the bones of House Vale.\n\nYoung Ser Edric Vale has a keep, a few hundred soldiers, and a great deal to prove.",
-      "objective_text": "Destroy Grizzletooth Skarn and the Red Fang before the end of Year 6.",
+      "objective_text": "Destroy Grizzletooth Skarn and the Red Fang before the end of Year 10.",
       "outro": "The Red Fang is broken and Skarn's skull hangs above the gate of Edric's keep. Word of the young knight spreads across Eldmoor, all the way to the silver woods of the elves.",
       "defeat": "The Vale burns, and House Vale is remembered only in goblin songs.",
       "seed": 1101,
@@ -32,9 +32,10 @@
         "lord": 1
       },
       "deadline": {
-        "year": 6,
+        "year": 10,
         "season": 3
-      }
+      },
+      "rival_income": 0.5
     },
     {
       "id": "c2",
@@ -82,7 +83,7 @@
       "id": "c3",
       "title": "III. The Ironhide Chief",
       "intro": "Hrodvar Ironhide, chief of all the clans, has gathered the greatest war host the north has seen in a generation.\n\nHe will not stop until his axes reach the southern sea. The only way to end this war is to take his great hall and break the clans' pride.",
-      "objective_text": "Capture Hrodvar Ironhide's capital before the end of Year 6.",
+      "objective_text": "Capture Hrodvar Ironhide's capital before the end of Year 10.",
       "outro": "The great hall falls. Hrodvar is carried from the field, and the clans swear to keep the peace. Among the ruins, Edric finds letters sealed with a black crescent. Someone has been paying the clans to make war.",
       "defeat": "Hrodvar's host sweeps south, and the Vale is lost beneath the axes of the north.",
       "seed": 3303,
@@ -100,7 +101,7 @@
           "name": "Hrodvar",
           "house": "Ironhide",
           "hero": "hrodvar",
-          "gold": 300
+          "gold": 220
         },
         {
           "faction": "goblins",
@@ -115,9 +116,10 @@
         "lord": 1
       },
       "deadline": {
-        "year": 6,
+        "year": 10,
         "season": 3
-      }
+      },
+      "rival_income": 0.55
     },
     {
       "id": "c4",
@@ -166,7 +168,8 @@
         "year": 4,
         "season": 3
       },
-      "reward_hero": "brannoc"
+      "reward_hero": "brannoc",
+      "rival_income": 0.9
     },
     {
       "id": "c5",
@@ -216,7 +219,8 @@
       "objective": {
         "type": "capture_capital",
         "lord": 1
-      }
+      },
+      "rival_income": 0.6
     }
   ]
 }

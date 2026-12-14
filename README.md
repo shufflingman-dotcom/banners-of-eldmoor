@@ -52,7 +52,21 @@ data/heroes.json          hero roster and traits
 data/events.json          random events (weights, filters, effects, choices)
 data/campaign.json        story chapters
 scripts/heroes.gd, events.gd, campaign.gd   the rules for the above
+tests/balance.gd          race win rates over many all-computer games:
+                          godot --headless -s res://tests/balance.gd -- 100
 ```
+
+## Balance and AI
+- Armies are big: `Data.SCALE` (10) multiplies population, harvests, gold, castle costs and armies, so
+  a lord fields thousands of men. Battles and balance don't depend on it.
+- Computer lords war-game each attack before launching it, defend threatened borders, recruit troops that
+  counter what their neighbours field, combine several armies against a strong target, and gang up on
+  whoever is winning. Easy lords guess instead of war-gaming and never combine armies.
+- After tuning, each race wins 15-23% of 160 five-lord computer games on Normal (an even split is 20%).
+
+## Tutorial
+A new player's first game opens a short guided first turn (select your castle, hire, march, end the turn).
+Skip it any time; replay it from Menu → Show Tutorial.
 
 ## Play in a browser
 Every push to `main` runs `.github/workflows/web.yml`, which smoke-tests the game, exports the **Web** preset and

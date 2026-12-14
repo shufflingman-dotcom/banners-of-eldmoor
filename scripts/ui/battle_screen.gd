@@ -136,10 +136,10 @@ func _retreat() -> void:
 
 func _update() -> void:
 	for k in rows:
-		rows[k][0].text = str(battle.att.get(k, 0)) if battle.att_start.has(k) else "-"
-		rows[k][1].text = str(battle.def.get(k, 0)) if battle.def_start.has(k) else "-"
-	att_total.text = "%d / %d" % [Battle.total(battle.att), Battle.total(battle.att_start)]
-	def_total.text = "%d / %d" % [Battle.total(battle.def), Battle.total(battle.def_start)]
+		rows[k][0].text = UIKit.num(battle.att.get(k, 0)) if battle.att_start.has(k) else "-"
+		rows[k][1].text = UIKit.num(battle.def.get(k, 0)) if battle.def_start.has(k) else "-"
+	att_total.text = "%s / %s" % [UIKit.num(Battle.total(battle.att)), UIKit.num(Battle.total(battle.att_start))]
+	def_total.text = "%s / %s" % [UIKit.num(Battle.total(battle.def)), UIKit.num(Battle.total(battle.def_start))]
 	round_lbl.text = "Round %d" % battle.round_no if battle.round_no > 0 else "Armies draw up"
 	if not battle.log_lines.is_empty() and not battle.finished:
 		log_lbl.text = battle.log_lines[-1]

@@ -71,7 +71,7 @@ static func available_for(lord_id: int) -> Array:
 
 
 static func hire_cost(lord_id: int) -> int:
-	return int(data()["hire_base"]) + int(data()["hire_step"]) * of_lord(lord_id).size()
+	return (int(data()["hire_base"]) + int(data()["hire_step"]) * of_lord(lord_id).size()) * Data.SCALE
 
 
 static func can_hire(lord_id: int) -> bool:
@@ -187,7 +187,7 @@ static func after_battle(b: Battle, plunder_prov: Dictionary) -> void:
 			# Beating a rival lord's army earns more renown than scattering free folk.
 			gain_xp(b.att_hero, 2 if b.defender_lord >= 0 else (1 if randf() < 0.5 else 0))
 			if def(h["key"])["trait"] == "raider":
-				var loot := 20 + int(plunder_prov["pop"] * 0.15)
+				var loot := 20 * Data.SCALE + int(plunder_prov["pop"] * 0.15)
 				Game.lords[h["lord"]]["gold"] += loot
 				if not Game.lords[h["lord"]]["ai"]:
 					Game.chronicle.append("%s plunders %d gold from %s." % [def(h["key"])["name"], loot, plunder_prov["name"]])
@@ -241,22 +241,22 @@ static func start_turn(lord_id: int) -> void:
 			h["prov"] = r
 			p = Game.provinces[r]
 		if def(h["key"])["trait"] == "steward":
-			p["food"] += 10 + 6 * h["level"]
-			p["pop"] += 4 * h["level"]
+			p["food"] += (10 + 6 * h["level"]) * Data.SCALE
+			p["pop"] += 4 * h["level"] * Data.SCALE
 
 
 static func ai_turn(lord_id: int) -> void:
 	var lord: Dictionary = Game.lords[lord_id]
-	if lord["gold"] > hire_cost(lord_id) + 150 and can_hire(lord_id) and randf() < 0.35:
+	if lord["gold"] > hire_cost(lord_id) + 150 * Data.SCALE and can_hire(lord_id) and randf() < 0.35:
 		hire(lord_id, available_for(lord_id).pick_random()["key"])
 	# Heroes idling in the capital join the biggest frontier army next door.
 	for i in of_lord(lord_id):
 		var h: Dictionary = Game.heroes[i]
 		var p: Dictionary = Game.provinces[h["prov"]]
-		if Battle.total(p["army"]) >= 15:
+		if Battle.total(p["army"]) >= 15 * Data.SCALE:
 			continue
 		var best := -1
-		var best_n := 15
+		var best_n := 15 * Data.SCALE
 		for n in p["neighbors"]:
 			var q: Dictionary = Game.provinces[n]
 			if q["owner"] == lord_id and at(n) == -1 and Battle.total(q["army"]) > best_n:

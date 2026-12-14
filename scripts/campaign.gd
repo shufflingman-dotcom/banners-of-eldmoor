@@ -51,7 +51,7 @@ static func start(i: int) -> void:
 	cfg.append({"name": pl["name"], "house": pl["house"], "faction": pl["faction"], "ai": false, "color": Data.LORD_COLORS[0], "gold": int(ch.get("player_gold", 200))})
 	var ci := 1
 	for r in ch["rivals"]:
-		cfg.append({"name": r["name"], "house": r["house"], "faction": r["faction"], "ai": true, "color": Data.LORD_COLORS[ci], "gold": int(r.get("gold", 200))})
+		cfg.append({"name": r["name"], "house": r["house"], "faction": r["faction"], "ai": true, "color": Data.LORD_COLORS[ci], "gold": int(r.get("gold", 200)), "income": float(ch.get("rival_income", 1.0))})
 		ci += 1
 	Game.new_game(cfg, int(ch.get("difficulty", 1)), {"seed": int(ch.get("seed", 0)), "no_start_heroes": true})
 	# Heroes: the player's champion and companions keep their experience.

@@ -25,7 +25,7 @@ func _run() -> void:
 	# Every event fires and every choice applies without errors.
 	for e in Events.data()["events"]:
 		var prov: int = -1 if e["scope"] == "realm" else game.lords[0]["capital"]
-		game.lords[0]["gold"] = 1000
+		game.lords[0]["gold"] = 100000
 		Events.fire(e, 0, prov)
 		if e.has("choices"):
 			for i in e["choices"].size():
@@ -35,12 +35,12 @@ func _run() -> void:
 	# Hiring.
 	var h0: int = Heroes.of_lord(0)[0]
 	game.heroes[h0]["prov"] = game.provinces[game.lords[0]["capital"]]["neighbors"].filter(func(n): return game.provinces[n]["owner"] == 0)[0]
-	game.lords[0]["gold"] = 1000
+	game.lords[0]["gold"] = 100000
 	_check(Heroes.can_hire(0), "can hire a hero at the capital")
 	_check(Heroes.hire(0, Heroes.available_for(0)[0]["key"]) >= 0, "hire works")
 	# Hero follows army and gets xp in battle.
 	var cap: Dictionary = game.provinces[game.lords[0]["capital"]]
-	cap["army"] = {"knights": 80, "swordsmen": 200}
+	cap["army"] = {"knights": 800, "swordsmen": 2000}
 	var target: Array = cap["neighbors"].filter(func(n): return game.provinces[n]["owner"] != 0)
 	if not target.is_empty():
 		var hid := Heroes.at(cap["id"])
