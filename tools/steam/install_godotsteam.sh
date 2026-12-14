@@ -6,12 +6,12 @@
 # Do NOT commit addons/godotsteam: it is in .gitignore, CI installs it fresh.
 #
 # Usage: tools/steam/install_godotsteam.sh [zip-url]
-#   default: the GodotSteam GDExtension build for Godot 4.1-4.3 from the Godot
-#   Asset Library (asset 3866). When the project moves to Godot 4.4+, use asset
-#   2445 instead: GODOTSTEAM_ASSET=2445 tools/steam/install_godotsteam.sh
+#   default: the GodotSteam GDExtension build for Godot 4.4 and newer from the
+#   Godot Asset Library (asset 2445). The project is on Godot 4.8. The older
+#   4.1-4.3 line is asset 3866: GODOTSTEAM_ASSET=3866 tools/steam/install_godotsteam.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-ASSET="${GODOTSTEAM_ASSET:-3866}"
+ASSET="${GODOTSTEAM_ASSET:-2445}"
 URL="${1:-}"
 if [ -z "$URL" ]; then
   URL=$(curl -fsSL "https://godotengine.org/asset-library/api/asset/${ASSET}" \
