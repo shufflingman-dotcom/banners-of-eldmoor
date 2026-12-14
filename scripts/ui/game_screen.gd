@@ -17,6 +17,8 @@ var guide_btn: Button
 var selected := -1
 var move_mode := false
 var _march_from_guide := false  # picking a target on the map for the turn guide's March step
+var _target_layer: Control  # a tappable "Attack" / "March" button on each land the army can reach
+var _target_btns := {}  # province id -> Button
 var _dirty := true
 var _over_shown := false
 
@@ -26,6 +28,10 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_build_sidebar()
 	_build_card()
+	_target_layer = Control.new()
+	_target_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_target_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_target_layer)
 	_build_mode_bar()
 	_build_zoom_buttons()
 	var hero_marks := HeroOverlay.new()
@@ -47,6 +53,8 @@ func _process(_d: float) -> void:
 	if _dirty:
 		_dirty = false
 		_refresh()
+	if not _target_btns.is_empty():
+		_place_target_buttons()
 
 
 # ------------------------------------------------------------ layout
@@ -128,7 +136,7 @@ func _build_mode_bar() -> void:
 	var h := HBoxContainer.new()
 	mode_bar.add_child(h)
 	h.add_child(UIKit.back_button(_back_from_move))
-	mode_lbl = UIKit.label("Tap a glowing province to attack it or march there", 20)
+	mode_lbl = UIKit.label("Tap ⚔ Attack to fight for a land, or ➜ to march", 20)
 	mode_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mode_lbl.custom_minimum_size = Vector2(260, 0)
 	mode_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -148,6 +156,7 @@ func _refresh() -> void:
 	map_view.selected = selected
 	map_view.targets = _move_targets() if move_mode else []
 	map_view.refresh()
+	_build_target_buttons()
 	_fill_card()
 	guide_btn.visible = not guide.visible
 	sidebar.visible = not guide.visible  # covered anyway; keeps it out of touch hit-tests
@@ -219,6 +228,36 @@ func _fill_card() -> void:
 
 
 # ------------------------------------------------------------ map interaction
+
+## While choosing where to march, every reachable land gets a big labelled button
+## on the map ("⚔ Attack Keloburn" / "➜ Valmark"), so targets are obvious and
+## easy to hit with a thumb, even where the map's glow can't be drawn.
+func _build_target_buttons() -> void:
+	var want: Array = _move_targets() if move_mode else []
+	if want.size() == _target_btns.size() and want.all(func(t): return _target_btns.has(t)):
+		return
+	for b in _target_btns.values():
+		b.queue_free()
+	_target_btns.clear()
+	for t in want:
+		var p: Dictionary = Game.provinces[t]
+		var hostile: bool = p["owner"] != Game.current
+		var b := UIKit.button(("⚔ Attack %s" if hostile else "➜ %s") % p["name"], func(): _on_tap(t), 0, 50)
+		b.add_theme_font_size_override("font_size", 17)
+		if hostile:
+			b.add_theme_color_override("font_color", UIKit.ACCENT)
+		b.tooltip_text = "%s · %s" % [p["name"], Game.owner_name(p["owner"])]
+		_target_layer.add_child(b)
+		_target_btns[t] = b
+	_place_target_buttons()
+
+
+func _place_target_buttons() -> void:
+	var off := get_global_rect().position
+	for t in _target_btns:
+		var b: Button = _target_btns[t]
+		var at := map_view.world_to_screen(Game.provinces[t]["center"]) - off
+		b.position = (at - b.size * 0.5).round()
 
 func _on_tap(id: int) -> void:
 	if move_mode:
@@ -462,30 +501,9 @@ func _show_move_dialog(target: int) -> void:
 		var dm := Battle.total(dst["army"])
 		v.add_child(UIKit.label("Held by %s with about %d defenders%s." % [Game.owner_name(dst["owner"]), dm if dm > 0 else int(dst["pop"] / 8.0), "" if dst["castle"] == 0 else " behind a " + Data.CASTLES[dst["castle"]]["name"]], 16, UIKit.WOOD))
 	var counters := {}
-	for k in src["army"]:
-		var row := HBoxContainer.new()
-		row.add_child(UnitPortrait.new("", k, 40))
-		var l := UIKit.label(Data.unit_any(k)["name"], 18)
-		l.custom_minimum_size = Vector2(150 if get_viewport_rect().size.x < 1100.0 else 220, 0)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		row.add_child(l)
-		var c := Counter.new(src["army"][k], src["army"][k])
-		counters[k] = c
-		row.add_child(c)
-		v.add_child(row)
 	var hero_go := [0]
-	var hero := Heroes.at(src["id"])
-	if hero >= 0 and not (not hostile and Heroes.at(dst["id"]) != -1):
-		hero_go[0] = 1
-		var hn: String = Heroes.def(Game.heroes[hero]["key"])["name"]
-		var hb := UIKit.button("", func(): pass, 0, 48)
-		var upd_h := func(): hb.text = ("★ %s leads this army" if hero_go[0] == 1 else "%s stays behind") % hn
-		hb.pressed.connect(func():
-			hero_go[0] = 1 - hero_go[0]
-			upd_h.call())
-		upd_h.call()
-		v.add_child(hb)
+	# The big button comes first, so nobody has to scroll to find it: every soldier
+	# is already picked, and the counters below are only for sending fewer.
 	var btns := HBoxContainer.new()
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(btns)
@@ -507,6 +525,29 @@ func _show_move_dialog(target: int) -> void:
 			selected = target
 			_dirty = true
 			_resume_guide_march(), 160))
+	for k in src["army"]:
+		var row := HBoxContainer.new()
+		row.add_child(UnitPortrait.new("", k, 40))
+		var l := UIKit.label(Data.unit_any(k)["name"], 18)
+		l.custom_minimum_size = Vector2(150 if get_viewport_rect().size.x < 1100.0 else 220, 0)
+		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		row.add_child(l)
+		var c := Counter.new(src["army"][k], src["army"][k])
+		counters[k] = c
+		row.add_child(c)
+		v.add_child(row)
+	var hero := Heroes.at(src["id"])
+	if hero >= 0 and not (not hostile and Heroes.at(dst["id"]) != -1):
+		hero_go[0] = 1
+		var hn: String = Heroes.def(Game.heroes[hero]["key"])["name"]
+		var hb := UIKit.button("", func(): pass, 0, 48)
+		var upd_h := func(): hb.text = ("★ %s leads this army" if hero_go[0] == 1 else "%s stays behind") % hn
+		hb.pressed.connect(func():
+			hero_go[0] = 1 - hero_go[0]
+			upd_h.call())
+		upd_h.call()
+		v.add_child(hb)
 
 
 func _run_battle(b: Battle) -> void:
