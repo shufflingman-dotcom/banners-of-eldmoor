@@ -173,6 +173,8 @@ func _on_tap(id: int) -> void:
 		elif id == selected:
 			_cancel_move()
 		return
+	if id != selected:
+		Sound.play("select", 0.05)
 	selected = id
 	_dirty = true
 
@@ -253,8 +255,11 @@ func _show_sell() -> void:
 	v.add_child(btns)
 	btns.add_child(UIKit.button("Cancel", func(): _close(m[0]), 160))
 	btns.add_child(UIKit.button("Sell", func():
+		var sold := 0
 		for r in counters:
-			Game.sell(p, r, counters[r].value)
+			sold += Game.sell(p, r, counters[r].value)
+		if sold > 0:
+			Sound.play("coins")
 		_close(m[0]), 160))
 
 
@@ -306,6 +311,7 @@ func _show_hire() -> void:
 	v.add_child(btns)
 	btns.add_child(UIKit.button("Cancel", func(): _close(m[0]), 160))
 	hire_btn.pressed.connect(func():
+		Sound.play("hire")
 		for uid in counters:
 			if counters[uid].value > 0:
 				Game.hire(p, uid, counters[uid].value)
@@ -328,7 +334,8 @@ func _show_build() -> void:
 		v.add_child(UIKit.label("You have %d gold; here %d wood, %d stone, %d iron" % [_me()["gold"], p["wood"], p["stone"], p["iron"]], 16, UIKit.WOOD))
 		v.add_child(UIKit.label("Defenders fight x%.2f harder; taxes +%d%%" % [nx["def"], int((nx["tax"] - 1) * 100)], 16, UIKit.WOOD))
 		var b := UIKit.button("Build", func():
-			Game.build(p)
+			if Game.build(p):
+				Sound.play("build")
 			_close(m[0]), 200)
 		b.disabled = not Game.can_build(p)
 		v.add_child(b)
@@ -368,6 +375,7 @@ func _show_move_dialog(target: int) -> void:
 			return
 		_close(m[0])
 		_cancel_move()
+		Sound.play("march")
 		var b := Game.move_army(src, dst, troops)
 		if b != null:
 			_run_battle(b)
@@ -419,6 +427,7 @@ func _show_menu() -> void:
 			_close(m[0])
 			selected = -1
 			_begin_human_turn(true)))
+	v.add_child(UIKit.button("Sound", func(): SoundSettings.open(modal_layer)))
 	v.add_child(UIKit.button("Quit to Title", func(): main.show_title()))
 	v.add_child(UIKit.button("Back to Game", func(): _close(m[0])))
 	v.add_child(status)
@@ -442,6 +451,7 @@ func _begin_human_turn(first: bool) -> void:
 		_check_game_over()
 		return
 	map_view.focus_on(_me()["capital"])
+	Sound.play("turn")
 	var news := Game.chronicle.duplicate()
 	Game.chronicle.clear()
 	if Game.human_count() > 1 or not news.is_empty() or first:
@@ -470,6 +480,8 @@ func _check_game_over() -> void:
 		return
 	var m := _modal("", 560)
 	var v: VBoxContainer = m[1]
+	Sound.play("victory" if Game.winner >= 0 and not Game.is_ai(Game.winner) else "defeat")
+	Sound.duck_music(5.0)
 	if Game.winner >= 0:
 		var l: Dictionary = Game.lords[Game.winner]
 		v.add_child(Banner.new(l["color"], Data.faction(l["faction"])["emblem"], 80))

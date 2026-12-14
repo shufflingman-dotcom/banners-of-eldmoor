@@ -53,4 +53,31 @@ func _run() -> void:
 	gs._end_turn()
 	await process_frame
 	print("UI smoke test done; now ", game.season_name(), " current=", game.current)
+	# Audio: every track and effect loads, music follows the screens, settings round-trip.
+	var snd = root.get_node("Sound")
+	for c in gs.modal_layer.get_children():
+		c.free()
+	await process_frame
+	var missing := []
+	for f in ["music/realm_theme", "music/battle_theme", "sfx/click", "sfx/select", "sfx/coins", "sfx/hire",
+			"sfx/build", "sfx/march", "sfx/clash", "sfx/victory", "sfx/defeat", "sfx/turn", "sfx/error"]:
+		if not ResourceLoader.exists("res://assets/audio/%s.ogg" % f):
+			missing.append(f)
+	var track_on_map: String = snd._current_track
+	var bt = game.provinces[game.lords[0]["capital"]]
+	var bs = load("res://scripts/ui/battle_screen.gd").new(load("res://scripts/battle.gd").new(0, -1, bt["id"], bt["id"], {"militia": 5}, {"militia": 5}, 0, bt["terrain"]))
+	main.ui_root.add_child(bs)
+	var track_in_battle: String = snd._current_track
+	bs.queue_free()
+	await process_frame
+	load("res://scripts/ui/sound_settings.gd").open(main.ui_root)
+	snd.set_music_volume(0.3)
+	snd.save_settings()
+	snd.music_volume = 1.0
+	snd.load_settings()
+	print("audio: missing=%s map=%s battle=%s after=%s music_vol=%.2f" % [missing, track_on_map, track_in_battle, snd._current_track, snd.music_volume])
+	if not missing.is_empty() or track_on_map != "realm_theme" or track_in_battle != "battle_theme" or snd._current_track != "realm_theme":
+		push_error("audio smoke test failed")
+		quit(1)
+		return
 	quit()

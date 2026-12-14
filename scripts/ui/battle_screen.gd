@@ -16,6 +16,7 @@ var retreat_btn: Button
 var close_btn: Button
 var _auto := false
 var _timer := 0.0
+var _announced := false
 
 
 func _init(b: Battle) -> void:
@@ -113,6 +114,7 @@ func _process(delta: float) -> void:
 
 func _fight_round() -> void:
 	battle.step()
+	Sound.play("clash", 0.08)
 	_update()
 
 
@@ -144,5 +146,9 @@ func _update() -> void:
 	if battle.finished:
 		_auto = false
 		var won := battle.winner == "attacker"
+		if not _announced:
+			_announced = true
+			Sound.play("victory" if won == human_attacker else "defeat")
+			Sound.duck_music(4.0)
 		round_lbl.text = "VICTORY!" if won == human_attacker else "DEFEAT"
 		log_lbl.text = "%s win the field after %d rounds." % ["The attackers" if won else "The defenders", battle.round_no]
