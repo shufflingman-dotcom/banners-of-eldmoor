@@ -79,4 +79,22 @@ func _run() -> void:
 		await _stage("hold zoom %.1f" % z, 90, func(_i): put.call(z, cap))
 	await _stage("zoom in and out", 240, func(i: int): put.call(0.5 * pow(20.0, 0.5 - 0.5 * cos(i / 240.0 * TAU)), cap))
 	await _stage("pan at zoom 4", 240, func(i: int): put.call(4.0, cap + Vector2(cos(i / 240.0 * TAU), sin(i / 240.0 * TAU)) * 260.0))
+	await _stage("confetti", 120, func(i: int):
+		if i == 1:
+			Confetti.burst(gs.modal_layer, 1.5))
+	# Rival turns played on the map (a few quiet turns first so they have armies to move).
+	var watch := Settings.watch_enemy_turns
+	Settings.watch_enemy_turns = false
+	for t in 5:
+		gs._end_turn()
+		for m in gs.modal_layer.get_children():
+			m.queue_free()
+	Settings.watch_enemy_turns = true
+	await get_tree().process_frame
+	gs._end_turn()
+	await _stage("rival turns", 240, func(_i): pass)
+	Settings.watch_enemy_turns = watch
+	for m in gs.modal_layer.get_children():
+		if m is TurnReplay:
+			m._skip()
 	_say("done")

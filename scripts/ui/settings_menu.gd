@@ -159,6 +159,7 @@ func _controls_page() -> void:
 	_page_box.add_child(_toggle("Invert mouse-wheel zoom", Settings.invert_zoom, func(on): Settings.invert_zoom = on))
 	_page_box.add_child(_toggle("Ask before ending a turn", Settings.confirm_end_turn, func(on): Settings.confirm_end_turn = on))
 	_page_box.add_child(_toggle("Guide me through each turn (Hire, Build, March)", Settings.guided_turns, func(on): Settings.guided_turns = on))
+	_page_box.add_child(_toggle("Watch the other lords take their turns", Settings.watch_enemy_turns, func(on): Settings.watch_enemy_turns = on))
 	if Settings.has_keyboard():
 		_page_box.add_child(UIKit.label("Keyboard (tap a key to change it)", 18, UIKit.ACCENT))
 		var grid := GridContainer.new()

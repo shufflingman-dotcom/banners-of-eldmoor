@@ -40,6 +40,7 @@ var pan_speed := 1.0
 var invert_zoom := false
 var confirm_end_turn := false
 var guided_turns := true  ## open each turn with the Hire > Build > March guide
+var watch_enemy_turns := true  ## play each rival lord's marches and attacks on the map (Skip ends it)
 var bindings := {}  ## action -> Array of physical keycodes
 
 ## Testing hook: pretend the device has these safe-area insets (left, top, right, bottom).
@@ -84,6 +85,7 @@ func load_settings() -> void:
 		invert_zoom = bool(cfg.get_value("controls", "invert_zoom", invert_zoom))
 		confirm_end_turn = bool(cfg.get_value("controls", "confirm_end_turn", confirm_end_turn))
 		guided_turns = bool(cfg.get_value("controls", "guided_turns", guided_turns))
+		watch_enemy_turns = bool(cfg.get_value("controls", "watch_enemy_turns", watch_enemy_turns))
 		var saved: Dictionary = cfg.get_value("controls", "bindings", {})
 		for k in saved:
 			if bindings.has(k) and saved[k] is Array:
@@ -104,6 +106,7 @@ func save_settings() -> void:
 	cfg.set_value("controls", "invert_zoom", invert_zoom)
 	cfg.set_value("controls", "confirm_end_turn", confirm_end_turn)
 	cfg.set_value("controls", "guided_turns", guided_turns)
+	cfg.set_value("controls", "watch_enemy_turns", watch_enemy_turns)
 	cfg.set_value("controls", "bindings", bindings)
 	cfg.save(PATH)
 
@@ -115,6 +118,7 @@ func reset_controls() -> void:
 	invert_zoom = false
 	confirm_end_turn = false
 	guided_turns = true
+	watch_enemy_turns = true
 	apply_all()
 
 

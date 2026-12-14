@@ -258,6 +258,8 @@ func _update() -> void:
 		if not _announced:
 			_announced = true
 			Sound.play("victory" if won == human_attacker else "defeat")
+			if won == human_attacker:
+				Confetti.burst(get_parent() if get_parent() else self)
 			Sound.duck_music(4.0)
 			if Cutscene.dark_elves_won(battle):
 				_play_victory_film()
