@@ -61,6 +61,8 @@ func _run() -> void:
 	b.step(); b.step()
 	gs.modal_layer.get_child(gs.modal_layer.get_child_count() - 1)._update()
 	await _snap("09_battle")
+	for m in gs.modal_layer.get_children():
+		m.queue_free()
 	# Fast-forward an all-AI realm for a late-game map.
 	for c in cfg:
 		c["ai"] = true
@@ -75,4 +77,15 @@ func _run() -> void:
 	gs.map_view.camera.position = game.map_size / 2
 	gs._dirty = true
 	await _snap("10_midgame")
+	gs.map_view.camera.zoom = Vector2(1.6, 1.6)
+	gs.map_view.camera.position = game.provinces[game.lords[1]["capital"]]["center"]
+	await _snap("11_closeup")
+	# Portrait sheet: every unit of every race.
+	var sheet := GridContainer.new()
+	sheet.columns = 5
+	for fid in Data.FACTION_ORDER:
+		for u in Data.FACTIONS[fid]["units"]:
+			sheet.add_child(UnitPortrait.new(fid, u["id"], 110))
+	main.ui_root.add_child(sheet)
+	await _snap("12_portraits")
 	quit()
