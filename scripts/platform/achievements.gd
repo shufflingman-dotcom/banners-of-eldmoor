@@ -69,9 +69,15 @@ func _on_castle(p: Dictionary) -> void:
 		Platform.unlock("FORTRESS")
 
 
+## Money and army sizes grow with Data.SCALE where that exists (big-army builds).
+static func _scale() -> int:
+	return int(load("res://scripts/data.gd").get_script_constant_map().get("SCALE", 1))
+
+
 func _on_state() -> void:
 	if not Game.in_game or Game.lords.is_empty():
 		return
+	var k := _scale()
 	for l in Game.lords:
 		if l["ai"] or not l["alive"]:
 			continue
@@ -80,9 +86,9 @@ func _on_state() -> void:
 			Platform.unlock("TEN_PROVINCES")
 		if n >= 40:
 			Platform.unlock("FORTY_PROVINCES")
-		if int(l["gold"]) >= 2000:
+		if int(l["gold"]) >= 2000 * k:
 			Platform.unlock("WAR_CHEST")
-		if Game.lord_men(l["id"]) >= 1000:
+		if Game.lord_men(l["id"]) >= 1000 * k:
 			Platform.unlock("GREAT_HOST")
 		if Game.year >= 10:
 			Platform.unlock("TEN_YEARS")
