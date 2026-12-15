@@ -92,8 +92,9 @@
     ]
   },
   "Men": {
-    "source": "Title Menu Source Kit (men-motion.webp)",
+    "source": "Men of the West Banner Animation Kit (2026-12-15)",
     "sprite_sheet": "Men - Painted Banner Sprite Sheet.png",
+    "loop": "Men of the West - Painted Banner Loop.webp",
     "cell_size": [
       288,
       336
@@ -105,8 +106,12 @@
     "loop_mode": "forward",
     "order": "left to right, top to bottom",
     "pole_foot_canvas_xy": [
-      70.0,
+      69.5,
       320
+    ],
+    "godot_centered_sprite_offset_xy": [
+      74.5,
+      -152.0
     ]
   }
 }
