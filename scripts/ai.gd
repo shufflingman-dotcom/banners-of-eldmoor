@@ -30,6 +30,7 @@ static func take_turn(lord_id: int) -> void:
 	if owned.is_empty():
 		return
 	_note_growth(lord_id, owned.size())
+	Diplomacy.ai_turn(lord_id)
 	_sell_surplus(lord_id, owned)
 	_build(lord_id, owned)
 	_recruit(lord_id, owned)
@@ -73,6 +74,8 @@ static func _need_odds(lord_id: int, foe: int) -> float:
 ## True if this lord leaves `q` alone: an ally in the showdown, while there is a
 ## border with the leader to fight on instead.
 static func _spares(lord_id: int, q: Dictionary) -> bool:
+	if not Diplomacy.can_attack(lord_id, q["owner"]):
+		return true  # a truce or alliance: the AI keeps its word
 	if not Game.allied(lord_id, q["owner"]):
 		return false
 	return _borders(lord_id, Game.showdown)
@@ -101,7 +104,7 @@ static func _threat(p: Dictionary) -> float:
 	var biggest := 0.0
 	for n in p["neighbors"]:
 		var q: Dictionary = Game.provinces[n]
-		if q["owner"] >= 0 and q["owner"] != p["owner"]:
+		if q["owner"] >= 0 and q["owner"] != p["owner"] and not Diplomacy.at_peace(q["owner"], p["owner"]):
 			var s := Battle.strength(q["army"])
 			t += s
 			biggest = maxf(biggest, s)

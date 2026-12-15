@@ -202,7 +202,7 @@ func _provinces_for(key: String) -> Array:
 	var cap: int = Game.lords[me]["capital"]
 	var list := Game.lord_provinces(me)
 	if key == "march":
-		list = list.filter(func(p): return not p["moved"] and Battle.total(p["army"]) > 0)
+		list = list.filter(func(p): return not p["moved"] and Battle.total(p["army"]) > 0 and not Siege.is_besieged(p))
 	elif key == "build":
 		list = list.filter(func(p): return p["castle"] < Data.CASTLES.size() - 1)
 	list.sort_custom(func(a, b):
@@ -279,7 +279,11 @@ func _fill_march(src: Dictionary) -> void:
 		var txt: String
 		if hostile:
 			txt = "⚔ Attack %s · %s · about %s defenders%s" % [dst["name"], Game.owner_name(dst["owner"]), UIKit.num(_defenders(dst)),
-				"" if dst["castle"] == 0 else " · " + Data.CASTLES[dst["castle"]]["name"]]
+				"" if dst["castle"] == 0 else " · " + Data.CASTLES[dst["castle"]]["name"] + (" (siege or storm)" if Siege.can_besiege(Game.current, dst) else "")]
+			if dst["owner"] >= 0 and Diplomacy.at_peace(Game.current, dst["owner"]):
+				txt += " · " + Diplomacy.status_text(Game.current, dst["owner"])
+		elif Siege.is_besieged(dst):
+			txt = "⚔ Break the siege of %s (%s men in the camp)" % [dst["name"], UIKit.num(Battle.total(Siege.of(dst)["army"]))]
 		else:
 			txt = "➜ March to %s (yours, %s men)" % [dst["name"], UIKit.num(Battle.total(dst["army"]))]
 		var b := UIKit.button(txt, func(): pass, 0, BTN_H)
@@ -312,6 +316,13 @@ func _fill_end() -> void:
 	var idle := Game.lord_provinces(me).filter(func(p): return not p["moved"] and Battle.total(p["army"]) > 0).size()
 	if idle > 0:
 		c.add_child(UIKit.label(("1 army could still march this season." if idle == 1 else "%d armies could still march this season." % idle), 16, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER))
+	for p in Siege.camps_of(me):
+		c.add_child(UIKit.label("Your siege of %s: %s" % [p["name"], "the walls are breached, storm it from the map!" if Siege.breached(p) else "the walls hold %d more season(s)." % Siege.walls_left(p)], 16, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+	for p in Siege.besieged_lands(me):
+		c.add_child(UIKit.label("%s is besieged! March an army in or sally out to break it." % p["name"], 16, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
+	var dip := UIKit.button("Diplomacy: talk to the other lords", func(): DiplomacyUI.open(gs), 0, BTN_H)
+	dip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	c.add_child(dip)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	c.add_child(row)

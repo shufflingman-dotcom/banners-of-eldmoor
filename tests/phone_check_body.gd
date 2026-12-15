@@ -124,6 +124,43 @@ func _run() -> void:
 		await _check(main, slug, "menu", dev)
 		for c in gs.modal_layer.get_children():
 			c.free()
+		# Diplomacy: the envoys' table (with a truce to break), an envoy's offer.
+		Diplomacy.make_pact(0, 1, "truce")
+		DiplomacyUI.open(gs)
+		await _check(main, slug, "diplomacy", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
+		Game.diplo["offers"].append({"from": 2, "to": 0, "kind": "demand", "gold": 500, "made": Diplomacy.now()})
+		DiplomacyUI.show_offers(gs)
+		await _check(main, slug, "envoy", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
+		Diplomacy.end_pact(0, 1)
+		# Sieges: the storm-or-siege dialog, the camp on the map and its card, the breach prompt.
+		var cap: Dictionary = Game.provinces[game.lords[0]["capital"]]
+		var walled: Dictionary = Game.provinces[cap["neighbors"][0]]
+		walled["owner"] = 1
+		walled["castle"] = 2
+		walled["army"] = {"militia": 300}
+		gs.selected = cap["id"]
+		gs._show_move_dialog(walled["id"])
+		await _check(main, slug, "siege_or_storm", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
+		Siege.start(0, cap, walled, {cap["army"].keys()[0]: int(cap["army"].values()[0] / 2)})
+		Siege.of(walled)["turns"] = 9
+		gs.map_view.input_enabled = true
+		gs.selected = walled["id"]
+		gs._dirty = true
+		gs.map_view.focus_on(walled["id"])
+		await _check(main, slug, "siege_card", dev)
+		DiplomacyUI.show_breaches(gs)
+		await _check(main, slug, "siege_breached", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
+		Siege.lift(walled)
+		gs.selected = game.lords[0]["capital"]
+		gs._dirty = true
 		# Attack step: picking a target happens on the map.
 		gs.open_guide(2)
 		gs.pick_target_on_map(game.lords[0]["capital"])

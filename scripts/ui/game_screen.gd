@@ -56,6 +56,9 @@ func _ready() -> void:
 	var hero_marks := HeroOverlay.new()
 	hero_marks.view = map_view
 	map_view.add_child(hero_marks)
+	var siege_marks := SiegeOverlay.new()
+	siege_marks.view = map_view
+	map_view.add_child(siege_marks)
 	_build_guide()
 	if not Tutorial.is_done() and Game.human_count() == 1 and not Settings.guided_turns:
 		_start_tutorial()
@@ -408,6 +411,9 @@ func _fill_card() -> void:
 	card_box.add_child(UIKit.label("%s · %s people · %s" % [Data.TERRAIN[p["terrain"]]["name"], UIKit.num(p["pop"]), "No castle" if p["castle"] == 0 else Data.CASTLES[p["castle"]]["name"]], 16))
 	if mine:
 		card_box.add_child(UIKit.label("Food %d · Wood %d · Stone %d · Iron %d" % [p["food"], p["wood"], p["stone"], p["iron"]], 16))
+	elif p["owner"] >= 0 and Diplomacy.at_peace(Game.current, p["owner"]):
+		card_box.add_child(UIKit.label(Diplomacy.status_text(Game.current, p["owner"]) + " with you", 15, UIKit.WOOD))
+	DiplomacyUI.fill_card(self, p, card_box)
 	if p["owner"] >= 0 and p["owner"] == Game.showdown:
 		card_box.add_child(_note("⚔ Near victory: every other lord has banded together against %s." % ("you" if p["owner"] == Game.current else Game.lords[p["owner"]]["name"]), 15, UIKit.ACCENT))
 	if Game.shaken(p["owner"]) > 0:
@@ -452,7 +458,7 @@ func _fill_card() -> void:
 		row.add_child(UIKit.button("Hire", _show_hire, 80))
 		row.add_child(UIKit.button("Build", _show_build, 80))
 		var mv := UIKit.button("March", _start_move, 90)
-		mv.disabled = p["moved"] or Battle.total(army) == 0
+		mv.disabled = p["moved"] or Battle.total(army) == 0 or Siege.is_besieged(p)
 		row.add_child(mv)
 
 
@@ -797,13 +803,27 @@ func _show_move_dialog(target: int) -> void:
 	var src: Dictionary = Game.provinces[selected]
 	var dst: Dictionary = Game.provinces[target]
 	var hostile: bool = dst["owner"] != Game.current
-	var m := _modal(("Attack %s" if hostile else "March to %s") % dst["name"], 680)
+	var relief: bool = not hostile and Siege.is_besieged(dst)
+	var besiege: bool = hostile and Siege.can_besiege(Game.current, dst)
+	var breaks_word: bool = hostile and dst["owner"] >= 0 and Diplomacy.at_peace(Game.current, dst["owner"])
+	var title := "Attack %s" if hostile else ("Break the siege of %s" if relief else "March to %s")
+	var m := _modal(title % dst["name"], 680)
 	var v: VBoxContainer = m[1]
 	if hostile:
 		var dm := Battle.total(dst["army"])
 		v.add_child(UIKit.label("Held by %s with about %d defenders%s." % [Game.owner_name(dst["owner"]), dm if dm > 0 else int(dst["pop"] / 8.0), "" if dst["castle"] == 0 else " behind a " + Data.CASTLES[dst["castle"]]["name"]], 16, UIKit.WOOD))
+		for note in DiplomacyUI.attack_notes(Game.current, dst):
+			var nl := UIKit.label(note, 15, UIKit.ACCENT)
+			nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			nl.custom_minimum_size = Vector2(560 if get_viewport_rect().size.x < 1100.0 else 640, 0)
+			v.add_child(nl)
 		if Game.shaken(dst["owner"]) > 0:
 			v.add_child(_note(_shaken_text(dst["owner"]), 15, UIKit.ACCENT, 600))
+	elif relief:
+		var rl := UIKit.label(Siege.describe(dst) + " Your army will fight the camp in the open, with no walls on either side.", 15, UIKit.ACCENT)
+		rl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		rl.custom_minimum_size = Vector2(560 if get_viewport_rect().size.x < 1100.0 else 640, 0)
+		v.add_child(rl)
 	if Game.is_winter():
 		var wl := UIKit.label("❄ Winter: troops who march now are snowbound and cannot march again next season (unless a Pathfinder hero leads them).", 15, UIKit.ACCENT)
 		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -817,7 +837,7 @@ func _show_move_dialog(target: int) -> void:
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(btns)
 	btns.add_child(UIKit.button("Cancel", func(): _close(m[0]), 160))
-	btns.add_child(UIKit.button("Attack!" if hostile else "March", func():
+	var go := func(siege: bool):
 		var troops := {}
 		for k in counters:
 			if counters[k].value > 0:
@@ -827,13 +847,35 @@ func _show_move_dialog(target: int) -> void:
 		_close(m[0])
 		_cancel_move()
 		Sound.play("march")
+		if breaks_word:
+			Diplomacy.betray(Game.current, dst["owner"])
+		if siege:
+			Siege.start(Game.current, src, dst, troops)
+			src["moved"] = true
+			selected = target
+			_dirty = true
+			_resume_guide_march()
+			return
 		var b := Game.move_army(src, dst, troops, hero_go[0])
 		if b != null:
 			_run_battle(b)
 		else:
 			selected = target
 			_dirty = true
-			_resume_guide_march(), 160))
+			_resume_guide_march()
+	var attack_txt := "Attack!"
+	if besiege:
+		attack_txt = "Storm the walls!"
+	elif relief:
+		attack_txt = "Attack the camp!"
+	elif not hostile:
+		attack_txt = "March"
+	if breaks_word:
+		attack_txt = "Break my word: " + attack_txt
+	btns.add_child(UIKit.button(attack_txt, func(): go.call(false), 160))
+	if besiege:
+		var n := Siege.turns_needed(dst)
+		btns.add_child(UIKit.button("Lay siege (%d season%s)" % [n, "" if n == 1 else "s"], func(): go.call(true), 160))
 	for k in src["army"]:
 		var row := HBoxContainer.new()
 		row.add_child(UnitPortrait.new("", k, 40))
@@ -1021,6 +1063,9 @@ func _show_pending_events() -> void:
 func _show_realm() -> void:
 	var m := _modal("The Realm of Eldmoor", 640)
 	var v: VBoxContainer = m[1]
+	v.add_child(UIKit.button("Diplomacy: truces, alliances, tribute", func():
+		_close(m[0])
+		DiplomacyUI.open(self), 0, 52))
 	var grid := GridContainer.new()
 	grid.columns = 5
 	v.add_child(grid)
@@ -1028,10 +1073,14 @@ func _show_realm() -> void:
 		grid.add_child(UIKit.label(h, 16, UIKit.WOOD))
 	for l in Game.lords:
 		grid.add_child(Banner.new(l["color"], Data.faction(l["faction"])["emblem"], 28))
-		grid.add_child(UIKit.label("%s of %s%s" % [l["name"], l["house"], "" if l["alive"] else " (fallen)"], 18))
+		var pact_tag := ""
+		if l["alive"] and l["id"] != Game.current and Diplomacy.at_peace(Game.current, l["id"]):
+			pact_tag = " (ally)" if Diplomacy.allied(Game.current, l["id"]) else " (truce)"
+		grid.add_child(UIKit.label("%s of %s%s%s" % [l["name"], l["house"], "" if l["alive"] else " (fallen)", pact_tag], 18))
 		grid.add_child(UIKit.label(str(Game.province_count(l["id"])), 18))
 		grid.add_child(UIKit.label(str(Game.lord_men(l["id"])), 18))
 		grid.add_child(UIKit.label(str(l["gold"]) if not l["ai"] or l["id"] == Game.current else "?", 18))
+	v.add_child(UIKit.label("Difficulty: " + Data.DIFFICULTY[clampi(Game.difficulty, 0, 2)], 15, UIKit.WOOD))
 	var free := Game.province_count(-1)
 	var goal := ""
 	if not Game.open_rules():
@@ -1215,6 +1264,8 @@ func _open_turn(first: bool) -> void:
 	var news := Game.chronicle.duplicate()
 	Game.chronicle.clear()
 	_show_pending_events()
+	DiplomacyUI.show_breaches(self)
+	DiplomacyUI.show_offers(self)
 	if Game.human_count() > 1 or not news.is_empty() or first:
 		var l := _me()
 		var m := _modal("", 560)
