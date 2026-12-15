@@ -47,6 +47,16 @@ var _vel := Vector2.ZERO  # screen px / s
 var _glide_to := Vector2.INF
 var _last_drag_ms := 0
 var _mat: ShaderMaterial
+## The season's look on the map: snow cover and a colour tint, by Game.season
+## (spring, summer, autumn, winter). Eased over a second or two when the season turns.
+const SEASON_LOOK := [
+	[0.0, Vector3(1.0, 1.0, 1.0)],
+	[0.0, Vector3(1.03, 1.02, 0.96)],
+	[0.0, Vector3(1.07, 0.99, 0.86)],
+	[0.7, Vector3(0.93, 0.97, 1.05)],
+]
+var season_snow := -1.0
+var season_tint := Vector3.ONE
 
 
 var _painted_hd := false
@@ -213,10 +223,39 @@ func _process(delta: float) -> void:
 	if not covered:
 		_mat.set_shader_parameter("time_s", _time)
 		_mat.set_shader_parameter("zoom", camera.zoom.x)
+	_ease_season(delta)
 	detail.visible = Settings.map_details
 	if Settings.map_fog != _fog_setting:
 		_fog_setting = Settings.map_fog
 		refresh()
+
+
+func _ease_season(delta: float) -> void:
+	var look: Array = SEASON_LOOK[clampi(Game.season, 0, 3)]
+	var snow_goal: float = look[0] if Settings.map_seasons else 0.0
+	var tint_goal: Vector3 = look[1] if Settings.map_seasons else Vector3.ONE
+	if season_snow < 0.0:
+		season_snow = snow_goal  # first frame: no fade
+		season_tint = tint_goal
+	elif is_equal_approx(season_snow, snow_goal) and season_tint.is_equal_approx(tint_goal):
+		return
+	else:
+		var k := minf(1.0, delta * 1.5)
+		season_snow = move_toward(season_snow, snow_goal, delta * 0.6)
+		season_tint = season_tint.lerp(tint_goal, k)
+		if season_tint.distance_to(tint_goal) < 0.002:
+			season_tint = tint_goal
+	_mat.set_shader_parameter("snow", season_snow)
+	_mat.set_shader_parameter("season_tint", season_tint)
+	if hires:
+		hires.set_season(season_snow, season_tint)
+	if roads:
+		roads.set_season(season_snow, season_tint)
+	# Villages, fields and painted terrain pieces sit on top of the shader: give them the
+	# season's light too (a tint only; snow is the ground's).
+	var lit := Color(season_tint.x, season_tint.y, season_tint.z).lerp(Color(0.9, 0.93, 1.0), season_snow * 0.5)
+	detail.modulate = lit
+	terrain_art.modulate = TerrainOverlay.TONE * lit
 
 
 ## Eases the camera: zoom towards its goal, glide to a focus point, slide after a flick.

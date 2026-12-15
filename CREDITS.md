@@ -36,6 +36,6 @@ standard come from Ollie's "Banners of Eldmoor" title menu kit. The title letter
 `assets/fonts/GELASIO_OFL.txt`).
 
 ## Symbols and cutscene
-`assets/fonts/EldmoorSymbols.ttf` is a small subset (★ ☆ ⚔ ➜ ♛ ✓ ...) of DejaVu Sans, free licence in
+`assets/fonts/EldmoorSymbols.ttf` is a small subset (★ ☆ ⚔ ➜ ♛ ✓ ❄ ✦ ...) of DejaVu Sans, free licence in
 `assets/fonts/DEJAVU_LICENSE.txt`. The Dark Elves victory cutscene (`assets/video/dark_elves_victory.ogv`,
 source `art_src/video/`) is Ollie's own video, converted by `tools/video/build_video.sh`.

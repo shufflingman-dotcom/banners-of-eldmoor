@@ -8,6 +8,8 @@ uniform sampler2D dirt : repeat_enable, filter_linear_mipmap;
 uniform float zoom = 1.0;
 uniform float time_s = 0.0;
 uniform float width = 2.2; // map units, close up
+uniform float snow = 0.0;          // winter, as on the map underneath
+uniform vec3 season_tint = vec3(1.0);
 
 varying vec2 world;
 varying float clear;
@@ -37,6 +39,8 @@ void fragment() {
 	// Same light as the ground underneath: the drifting cloud shadows and the warm sun.
 	float shade = smoothstep(0.46, 0.70, texture(noise_map, world / 1500.0 + vec2(time_s * 0.0042, time_s * 0.0017)).b);
 	col *= mix(vec3(1.025, 1.015, 0.99), vec3(0.80, 0.83, 0.90), shade);
+	col = mix(col, vec3(0.86, 0.88, 0.93) * (0.85 + 0.15 * n2), snow * (0.35 + 0.3 * n1));
+	col *= season_tint;
 	vec2 q = SCREEN_UV - 0.5;
 	col *= 1.0 - 0.28 * dot(q, q);
 	float far = clamp((zoom - 0.4) / 1.2, 0.0, 1.0);

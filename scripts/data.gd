@@ -8,6 +8,10 @@ class_name Data
 const SCALE := 10
 
 const SEASONS := ["Spring", "Summer", "Autumn", "Winter"]
+const AUTUMN := 2
+const WINTER := 3
+## Autumn harvest fair: this share of the season's taxes comes in again as extra gold.
+const HARVEST_GOLD := 0.25
 const RESOURCES := ["food", "wood", "stone", "iron"]
 const SELL_PRICE := {"food": 2, "wood": 2, "stone": 3, "iron": 4}
 

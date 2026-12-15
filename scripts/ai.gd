@@ -286,7 +286,7 @@ static func _troops_to_send(p: Dictionary) -> Dictionary:
 
 
 static func _attack(lord_id: int) -> void:
-	var need_odds: float = WIN_CHANCE[Game.difficulty]
+	var need_odds: float = WIN_CHANCE[Game.difficulty] + _winter_caution()
 	var owned := Game.lord_provinces(lord_id)
 	owned.sort_custom(func(a, b): return Battle.strength(a["army"]) > Battle.strength(b["army"]))
 	for p in owned:
@@ -330,7 +330,7 @@ static func _attack(lord_id: int) -> void:
 ## Several border armies strike the same strong target one after another,
 ## each wave wearing the defenders down. Breaks stalemates against big garrisons.
 static func _combined_assaults(lord_id: int) -> void:
-	var need_odds: float = WIN_CHANCE[Game.difficulty]
+	var need_odds: float = WIN_CHANCE[Game.difficulty] + _winter_caution()
 	var seen := {}
 	for p in Game.lord_provinces(lord_id):
 		for n in p["neighbors"]:
@@ -446,3 +446,8 @@ static func _step_towards_need(start: Dictionary, need: Dictionary) -> int:
 	while prev[s] != start["id"]:
 		s = prev[s]
 	return s
+
+
+## Winter attacks leave the army snowbound for a season, so only take surer fights.
+static func _winter_caution() -> float:
+	return 0.05 if Game.snow_stops() else 0.0

@@ -86,6 +86,11 @@ func _process(_d: float) -> void:
 	_bridge_mat.set_shader_parameter("time_s", t)
 
 
+func set_season(snow: float, tint: Vector3) -> void:
+	_road_mat.set_shader_parameter("snow", snow)
+	_road_mat.set_shader_parameter("season_tint", tint)
+
+
 ## How clear of the mist a point on a road between lands a and b is (0.3 under it).
 func _clear(pid: int) -> float:
 	return 0.3 if view.is_fogged(pid) else 1.0
