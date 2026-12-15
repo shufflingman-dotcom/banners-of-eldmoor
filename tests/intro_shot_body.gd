@@ -89,6 +89,15 @@ func _run() -> void:
 	await _snap("8_build_dialog_unwalled")
 	for c in gs.modal_layer.get_children():
 		c.queue_free()
+	# Buying the missing materials: costs gold at the merchants' price and builds.
+	var bp: Dictionary = Game.provinces[gs.selected]
+	if bp["castle"] == 0:
+		bp["wood"] = 0
+		Game.lords[0]["gold"] = 5000
+		var cost: int = Game.shortfall_cost(bp)
+		_check("missing wood priced at the merchants' rate", cost == Data.CASTLES[1]["wood"] * Data.BUY_PRICE["wood"])
+		_check("can't plain-build without wood", not Game.can_build(bp))
+		_check("Buy & Build works", Game.build_buying(bp) and bp["castle"] == 1 and Game.lords[0]["gold"] == 5000 - cost - Data.CASTLES[1]["gold"])
 	for id in ["gold", "goods", "build"]:
 		HelpBook.open(gs.modal_layer, id)
 		await _snap("9_help_" + id)

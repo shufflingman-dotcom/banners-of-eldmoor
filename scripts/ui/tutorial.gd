@@ -27,7 +27,7 @@ var steps := [
 	{"title": "Getting richer", "check": "", "help": "gold",
 		"text": "Each season every land you hold pays taxes (more people, more gold) and makes goods from its ground: plains grow food, forests cut wood, hills and mountains dig stone and iron. More lands, more of everything."},
 	{"title": "Building", "check": "", "help": "build",
-		"text": "Press Build on one of your lands. A castle costs gold plus wood, stone and iron stored in that land. It makes defenders fight harder, raises taxes and gives room for more people."},
+		"text": "Press Build on one of your lands. A castle costs gold plus wood, stone and iron stored in that land (merchants sell what you lack). It makes defenders fight harder, raises taxes and gives room for more people."},
 	{"title": "Raise an army", "check": "hired",
 		"text": "Press Hire and recruit some troops. Spears beat cavalry, cavalry rides down archers, and archers shoot before the melee."},
 	{"title": "March to war", "check": "marched",

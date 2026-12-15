@@ -767,13 +767,36 @@ func fill_build(v: VBoxContainer, p: Dictionary, done: Callable) -> void:
 			missing.append([r, need - have])
 	for mm in missing:
 		v.add_child(_wrap_to(UIKit.label("• %s more %s: %s." % [UIKit.num(mm[1]), mm[0], _where_from(mm[0], p)], 15, UIKit.WOOD), wrap_w))
+	# Missing wood, stone or iron can be bought from merchants with gold.
+	var short := Game.build_shortfall(p)
+	var buy_cost := Game.shortfall_cost(p)
+	var buying := not Game.can_build(p) and not short.is_empty()
+	if buying:
+		var bits := []
+		for r in short:
+			bits.append("%s %s" % [UIKit.num(short[r]), r])
+		var total: int = nx["gold"] + buy_cost
+		var txt := "Or buy the missing %s from merchants for %s gold (castle and materials together: %s gold)." % [" and ".join(bits), UIKit.num(buy_cost), UIKit.num(total)]
+		if not Game.can_build_buying(p):
+			txt += " You have %s." % UIKit.num(_me()["gold"])
+		v.add_child(_wrap_to(UIKit.label(txt, 16, UIKit.INK), wrap_w))
 	var row := HBoxContainer.new()
 	v.add_child(row)
-	var b := UIKit.button("Build", func():
-		if Game.build(p):
-			Sound.play("build")
-		done.call(), 200)
-	b.disabled = not Game.can_build(p)
+	var b: Button
+	if buying:
+		b = UIKit.button("Buy & Build (%s gold)" % UIKit.num(nx["gold"] + buy_cost), func():
+			if Game.build_buying(p):
+				Sound.play("coins")
+				Sound.play("build")
+			done.call(), 200)
+		b.name = "BuyBuild"
+		b.disabled = not Game.can_build_buying(p)
+	else:
+		b = UIKit.button("Build", func():
+			if Game.build(p):
+				Sound.play("build")
+			done.call(), 200)
+		b.disabled = not Game.can_build(p)
 	row.add_child(b)
 	row.add_child(HelpBook.button(modal_layer, "build"))
 
@@ -786,11 +809,11 @@ func _where_from(r: String, p: Dictionary) -> String:
 	var src: String = {"wood": "forests", "stone": "hills and mountains", "iron": "mountains and hills"}[r]
 	var land: String = Data.TERRAIN[p["terrain"]]["name"].to_lower()
 	if makes <= 0:
-		return "this %s land makes none. %s make it, so castles that need it go up there" % [land, src.capitalize()]
+		return "this %s land makes none (%s do), so buy it below for %d gold each" % [land, src, Data.BUY_PRICE[r]]
 	var turns := ceili(float(maxi(0, Data.CASTLES[p["castle"] + 1][r] - p[r])) / makes)
 	if turns <= 6:
 		return "this land makes about %s a season, so about %d %s" % [UIKit.num(makes), turns, "season" if turns == 1 else "seasons"]
-	return "this %s land makes only about %s a season. %s make far more" % [land, UIKit.num(makes), src.capitalize()]
+	return "this %s land makes only about %s a season (%s make far more), or buy it below for %d gold each" % [land, UIKit.num(makes), src, Data.BUY_PRICE[r]]
 
 
 func _wrap_to(l: Label, w: float) -> Label:

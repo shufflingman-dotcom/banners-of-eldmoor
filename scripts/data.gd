@@ -14,6 +14,9 @@ const WINTER := 3
 const HARVEST_GOLD := 0.25
 const RESOURCES := ["food", "wood", "stone", "iron"]
 const SELL_PRICE := {"food": 2, "wood": 2, "stone": 3, "iron": 4}
+## Merchants sell building materials for gold, at 2.5x what they pay for them, so making
+## your own is always cheaper but a land without forests or quarries can still build.
+const BUY_PRICE := {"wood": 5, "stone": 7, "iron": 10}
 
 const LORD_COLORS := [
 	Color(0.80, 0.15, 0.15), Color(0.15, 0.35, 0.85), Color(0.95, 0.75, 0.10),
