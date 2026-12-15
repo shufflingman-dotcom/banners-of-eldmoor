@@ -888,6 +888,7 @@ func _show_menu() -> void:
 	v.add_child(UIKit.button("Quit to Title", func(): main.show_title()))
 	v.add_child(UIKit.button("Back to Game", func(): _close(m[0])))
 	v.add_child(status)
+	v.add_child(UIKit.label(BuildInfo.text(), 13, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER))
 
 
 # ------------------------------------------------------------ tutorial

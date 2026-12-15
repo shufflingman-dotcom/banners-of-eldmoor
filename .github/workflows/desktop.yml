@@ -31,6 +31,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the build number is the commit count
 
       - name: Cache Godot and export templates
         id: cache
@@ -74,6 +76,7 @@ jobs:
 
       - name: Export Windows, macOS and Linux
         run: |
+          tools/write_build_info.sh
           mkdir -p build/windows build/macos build/linux dist
           touch build/.gdignore
           ~/godot/godot --headless --export-release "Windows Desktop" build/windows/BannersOfEldmoor.exe
