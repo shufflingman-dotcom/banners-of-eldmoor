@@ -112,6 +112,14 @@ func _run() -> void:
 		await _check(main, slug, "build", dev)
 		for c in gs.modal_layer.get_children():
 			c.free()
+		HelpBook.open(gs.modal_layer, "build")
+		await _check(main, slug, "help", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
+		gs._show_realm()
+		await _check(main, slug, "realm", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
 		gs._show_menu()
 		await _check(main, slug, "menu", dev)
 		for c in gs.modal_layer.get_children():

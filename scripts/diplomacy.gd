@@ -142,6 +142,8 @@ static func borders(a: int, b: int) -> bool:
 
 ## The lord with the most land, if they hold over a third of the world (else -1).
 static func leader() -> int:
+	if Game.showdown >= 0:
+		return Game.showdown
 	var best := -1
 	var best_n := 0
 	for l in Game.lords:
@@ -303,21 +305,19 @@ static func target_bonus(lord_id: int, owner: int) -> float:
 	return v
 
 
-## Final showdown: every other lord joins against `leader_id`. Old pacts with the leader end
-## (without shame), and the rest become allies of one another.
+## Final showdown (Game._update_showdown): every other lord turns on `leader_id`. Old truces
+## and alliances with the leader end without shame. While the showdown lasts the others spare
+## each other through Game.allied (see ai.gd _spares), so no lasting pacts are made here.
 static func form_coalition(leader_id: int) -> void:
-	var others: Array = Game.lords.filter(func(l): return l["alive"] and l["id"] != leader_id).map(func(l): return l["id"])
-	for a in others:
-		end_pact(a, leader_id)
+	for l in Game.lords:
+		var a: int = l["id"]
+		if a == leader_id or not l["alive"]:
+			continue
+		if at_peace(a, leader_id):
+			end_pact(a, leader_id)
+			if not Game.is_ai(a) or not Game.is_ai(leader_id):
+				Game.chronicle.append("The pact between %s and %s ends: the realm stands against the leader." % [Game.owner_name(a), Game.owner_name(leader_id)])
 		add_trust(a, leader_id, -30.0)
-	for i in others.size():
-		for j in range(i + 1, others.size()):
-			_d()["pacts"][_pk(others[i], others[j])] = {"kind": "alliance", "until": 0, "since": now()}
-			add_trust(others[i], others[j], 15.0)
-			add_trust(others[j], others[i], 15.0)
-	var line := "The lords of Eldmoor unite against %s!" % Game.owner_name(leader_id)
-	Game.chronicle.append(line)
-	Game.message.emit(line)
 
 
 static func _tell(a: int, b: int, line: String) -> void:

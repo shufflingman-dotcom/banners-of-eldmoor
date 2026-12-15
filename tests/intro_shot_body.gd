@@ -1,0 +1,101 @@
+extends "res://tests/late_test.gd"
+## See tests/intro_shot.gd.
+
+var out := "/tmp"
+var fails := 0
+
+
+func _snap(name: String) -> void:
+	for i in 4:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_viewport().get_texture().get_image().save_png("%s/%s.png" % [out, name])
+
+
+func _check(what: String, ok: bool) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+	if not ok:
+		fails += 1
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() > 0:
+		out = args[0]
+	if "touch" in args:
+		Settings.debug_touch = true
+	Settings.ui_scale = 0.0
+	Settings.apply_ui_scale()
+	Settings.guided_turns = true
+	seed(7)
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	var cfg := []
+	for i in 5:
+		cfg.append({"name": Data.DEFAULT_LORD_NAMES[i], "house": Data.DEFAULT_HOUSES[i], "faction": Data.FACTION_ORDER[i], "ai": i != 0, "color": Data.LORD_COLORS[i]})
+	Game.new_game(cfg, 1)
+	main.start_game()
+	var gs = main.ui_root.get_child(main.ui_root.get_child_count() - 1)
+	await create_timer(0.5).timeout
+	var intro = gs.modal_layer.get_children().filter(func(c): return c is IntroReveal)
+	_check("the reveal plays at the start of a new game", intro.size() == 1)
+	_check("the turn guide waits for it", not gs.guide.visible)
+	_check("your lands glow", gs.map_view.realm_glow > 0.9)
+	await _snap("1_whole_map")
+	await create_timer(2.0).timeout
+	await _snap("2_flying_in")
+	await create_timer(2.2).timeout
+	await _snap("3_your_castle")
+	var cap: Vector2 = gs.map_view.world_to_screen(Game.provinces[Game.lords[0]["capital"]]["center"])
+	_check("castle on screen after the fly-in", Rect2(Vector2.ZERO, gs.map_view.get_viewport_rect().size).has_point(cap))
+	if intro.size() == 1:
+		intro[0].finish()
+	await create_timer(1.0).timeout
+	_check("the guide opens after it", gs.guide.visible)
+	_check("glow settles", gs.map_view.realm_glow < 0.05)
+	_check("not shown again", not IntroReveal.wanted(Game.lords[0]))
+	for c in gs.modal_layer.get_children():
+		c.queue_free()
+	gs.open_guide(1)
+	await _snap("4_guide_build")
+	gs.close_guide()
+	await create_timer(0.3).timeout
+	gs.map_view.focus_on(Game.lords[0]["capital"])
+	await create_timer(1.0).timeout
+	await _snap("5_map_your_castle")
+	# Far from home: the Home button shows and points the way.
+	var cap_c: Vector2 = Game.provinces[Game.lords[0]["capital"]]["center"]
+	var far := Game.map_size - cap_c
+	gs.map_view.jump_to(far, 1.4)
+	await create_timer(0.3).timeout
+	_check("Home button when the castle is off screen", gs.home_marker.home_btn.is_visible_in_tree())
+	await _snap("6_home_button")
+	gs.home_marker.home_btn.pressed.emit()
+	await create_timer(1.5).timeout
+	_check("Home flies back", not gs.home_marker.home_btn.visible)
+	gs._deselect()
+	gs.selected = Game.lords[0]["capital"]
+	gs._show_build()
+	await _snap("7_build_dialog")
+	for c in gs.modal_layer.get_children():
+		c.queue_free()
+	await process_frame
+	# Build somewhere without stone, to see the "where from" tips.
+	for p in Game.lord_provinces(0):
+		if p["castle"] == 0:
+			gs.selected = p["id"]
+			break
+	gs._show_build()
+	await _snap("8_build_dialog_unwalled")
+	for c in gs.modal_layer.get_children():
+		c.queue_free()
+	for id in ["gold", "goods", "build"]:
+		HelpBook.open(gs.modal_layer, id)
+		await _snap("9_help_" + id)
+		for c in gs.modal_layer.get_children():
+			c.queue_free()
+		await process_frame
+	gs._show_realm()
+	await _snap("10_realm")
+	print("%d problem(s)" % fails)
+	quit(1 if fails > 0 else 0)

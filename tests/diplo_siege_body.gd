@@ -83,8 +83,9 @@ func _run() -> void:
 	var g0: int = Game.lords[0]["gold"]
 	Diplomacy.answer(Diplomacy.offers_for(0)[0], true)
 	_check("paying a demand buys a truce", Diplomacy.at_peace(0, 2) and Game.lords[0]["gold"] == g0 - 100 * Data.SCALE)
+	Diplomacy.make_pact(1, 3, "truce")
 	Diplomacy.form_coalition(0)
-	_check("coalition: everyone else allied, at war with the leader", Diplomacy.allied(1, 2) and Diplomacy.allied(2, 3) and not Diplomacy.at_peace(0, 2) and not Diplomacy.at_peace(0, 3))
+	_check("showdown: pacts with the leader end, without shame", not Diplomacy.at_peace(0, 2) and not Diplomacy.at_peace(0, 3) and Diplomacy.at_peace(1, 3) and not Diplomacy.is_oathbreaker(3))
 
 	# ---- sieges
 	Game.new_game(_cfg(), 1, {"seed": 9})

@@ -8,40 +8,76 @@ const ACCENT := Color(0.62, 0.12, 0.10)
 const WOOD := Color(0.30, 0.20, 0.12)
 
 
+const CREAM := Color("#f3e4c2")
+const GOLD := Color("#f2cd89")
+## Ink that reads on the dark wooden buttons, for "this one attacks" choices.
+const HOSTILE_ON_WOOD := Color("#ffa585")
+## Small copies of Ollie's title kit (tools/art/build_ui_kit.py).
+const KIT := "res://assets/ui/kit/"
+
+static var _kit_cache := {}
+
+
 static func make_theme() -> Theme:
 	var t := Theme.new()
 	t.default_font_size = 20
 	t.default_font = ui_font()
-	var panel := _box(PARCHMENT, WOOD, 4, 10)
-	panel.content_margin_left = 16
-	panel.content_margin_right = 16
-	panel.content_margin_top = 12
-	panel.content_margin_bottom = 12
-	t.set_stylebox("panel", "PanelContainer", panel)
-	t.set_stylebox("panel", "Panel", panel)
-	var btn := _box(PARCHMENT_DARK, WOOD, 3, 8)
-	btn.content_margin_left = 14
-	btn.content_margin_right = 14
-	btn.content_margin_top = 8
-	btn.content_margin_bottom = 8
-	t.set_stylebox("normal", "Button", btn)
-	t.set_stylebox("hover", "Button", _box(Color(0.86, 0.76, 0.56), WOOD, 3, 8, btn))
-	t.set_stylebox("pressed", "Button", _box(Color(0.70, 0.58, 0.40), WOOD, 3, 8, btn))
-	t.set_stylebox("disabled", "Button", _box(Color(0.75, 0.70, 0.62), Color(0.5, 0.45, 0.4), 3, 8, btn))
+	t.set_stylebox("panel", "PanelContainer", paint_panel())
+	t.set_stylebox("panel", "Panel", paint_panel())
+	# Buttons: the painted wooden planks from the title menu, cream lettering.
+	t.set_stylebox("normal", "Button", _plank("normal"))
+	t.set_stylebox("hover", "Button", _plank("hover"))
+	t.set_stylebox("pressed", "Button", _plank("pressed"))
+	t.set_stylebox("hover_pressed", "Button", _plank("pressed"))
+	t.set_stylebox("disabled", "Button", _plank("disabled"))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
-	t.set_color("font_color", "Button", INK)
-	t.set_color("font_hover_color", "Button", ACCENT)
-	t.set_color("font_pressed_color", "Button", INK)
-	t.set_color("font_disabled_color", "Button", Color(0.45, 0.4, 0.35))
-	t.set_color("font_focus_color", "Button", INK)
+	t.set_font("font", "Button", serif(700))
+	for c in ["font_color", "font_pressed_color", "font_focus_color"]:
+		t.set_color(c, "Button", CREAM)
+	t.set_color("font_hover_color", "Button", GOLD)
+	t.set_color("font_hover_pressed_color", "Button", GOLD)
+	t.set_color("font_disabled_color", "Button", Color(0.78, 0.72, 0.64))
+	t.set_color("font_outline_color", "Button", Color(0.09, 0.055, 0.03, 0.85))
+	t.set_constant("outline_size", "Button", 4)
+	# Toggles sit on parchment as plain ink text with their switch, no plank.
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		t.set_stylebox(st, "CheckButton", StyleBoxEmpty.new())
+	t.set_font("font", "CheckButton", serif(600))
+	for c in ["font_color", "font_pressed_color", "font_focus_color"]:
+		t.set_color(c, "CheckButton", INK)
+	t.set_color("font_hover_color", "CheckButton", ACCENT)
+	t.set_color("font_hover_pressed_color", "CheckButton", ACCENT)
+	t.set_constant("outline_size", "CheckButton", 0)
 	t.set_color("font_color", "Label", INK)
-	var le := _box(Color(0.97, 0.93, 0.82), WOOD, 2, 6)
-	le.content_margin_left = 10
-	le.content_margin_right = 10
+	# Text boxes: a pale inset in the parchment, edged in brown ink.
+	var le := _box(Color(0.99, 0.95, 0.85, 0.82), Color(0.42, 0.28, 0.16), 2, 5)
+	le.shadow_size = 0
+	le.border_width_top = 3
+	le.content_margin_left = 12
+	le.content_margin_right = 12
 	t.set_stylebox("normal", "LineEdit", le)
-	t.set_stylebox("focus", "LineEdit", le)
+	var lef := le.duplicate() as StyleBoxFlat
+	lef.border_color = Color(0.62, 0.42, 0.14)
+	t.set_stylebox("focus", "LineEdit", lef)
+	t.set_font("font", "LineEdit", serif(600))
 	t.set_color("font_color", "LineEdit", INK)
 	t.set_color("caret_color", "LineEdit", INK)
+	# Scroll bars: a thin walnut grip in a faint groove.
+	for bar in ["VScrollBar", "HScrollBar"]:
+		var groove := _box(Color(0.24, 0.15, 0.08, 0.18), Color(0, 0, 0, 0), 0, 4)
+		groove.shadow_size = 0
+		groove.content_margin_left = 4
+		groove.content_margin_right = 4
+		groove.content_margin_top = 4
+		groove.content_margin_bottom = 4
+		var grip := _box(Color(0.40, 0.25, 0.13), Color(0.62, 0.45, 0.22), 1, 4)
+		grip.shadow_size = 0
+		t.set_stylebox("scroll", bar, groove)
+		t.set_stylebox("grabber", bar, grip)
+		var grip_hi := grip.duplicate() as StyleBoxFlat
+		grip_hi.bg_color = Color(0.52, 0.33, 0.16)
+		t.set_stylebox("grabber_highlight", bar, grip_hi)
+		t.set_stylebox("grabber_pressed", bar, grip_hi)
 	t.set_constant("separation", "VBoxContainer", 8)
 	t.set_constant("separation", "HBoxContainer", 8)
 	t.set_constant("h_separation", "GridContainer", 10)
@@ -49,15 +85,84 @@ static func make_theme() -> Theme:
 	return t
 
 
+## Ollie's painted parchment with brass corners, as a 9-slice. Pass margins to
+## change the inner padding (full-screen panels use a little less).
+static func paint_panel(mx := 22, my := 18) -> StyleBox:
+	var key := "panel:%d:%d" % [mx, my]
+	if _kit_cache.has(key):
+		return _kit_cache[key]
+	var tex: Texture2D = load(KIT + "panel.webp") if ResourceLoader.exists(KIT + "panel.webp") else null
+	var sb: StyleBox
+	if tex:
+		var st := StyleBoxTexture.new()
+		st.texture = tex
+		st.set_texture_margin_all(50)
+		sb = st
+	else:
+		sb = _box(PARCHMENT, WOOD, 4, 10)
+	sb.content_margin_left = mx
+	sb.content_margin_right = mx
+	sb.content_margin_top = my
+	sb.content_margin_bottom = my
+	_kit_cache[key] = sb
+	return sb
+
+
+## The wooden plank button from the title kit, in one of normal/hover/pressed.
+## small = the rivetless plank for tiny buttons; state "disabled" is a greyed normal.
+static func _plank(state: String, small := false) -> StyleBox:
+	var key := "plank:%s:%s" % [state, small]
+	if _kit_cache.has(key):
+		return _kit_cache[key]
+	var path := KIT + ("btn_small_%s.webp" if small else "btn_%s.webp") % ("normal" if state == "disabled" else state)
+	var sb: StyleBox
+	if ResourceLoader.exists(path):
+		var st := StyleBoxTexture.new()
+		st.texture = load(path)
+		if state == "disabled":
+			st.modulate_color = Color(0.62, 0.58, 0.55, 0.85)
+		st.texture_margin_left = 16 if small else 30
+		st.texture_margin_right = 16 if small else 30
+		st.texture_margin_top = 18
+		st.texture_margin_bottom = 18
+		sb = st
+	else:
+		sb = _box(Color(0.30, 0.19, 0.11), Color(0.62, 0.45, 0.22), 2, 8)
+	sb.content_margin_left = 16
+	sb.content_margin_right = 16
+	sb.content_margin_top = 6
+	sb.content_margin_bottom = 8
+	_kit_cache[key] = sb
+	return sb
+
+
+## Gelasio (the title screen's serif) at a weight, with the symbol fallback.
+static func serif(weight := 400) -> Font:
+	var key := "serif:%d" % weight
+	if _kit_cache.has(key):
+		return _kit_cache[key]
+	var path := "res://assets/fonts/Gelasio.ttf"
+	var f := FontVariation.new()
+	f.base_font = load(path) if ResourceLoader.exists(path) else ThemeDB.fallback_font
+	f.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
+	var sym = load("res://assets/fonts/EldmoorSymbols.ttf")
+	if sym:
+		var dv = load("res://assets/fonts/DejaVuSerif.ttf")
+		f.fallbacks = [sym, dv] if dv else [sym]
+	_kit_cache[key] = f
+	return f
+
+
+## Marks a button as an attack/hostile choice in a colour that reads on wood.
+static func hostile(b: Button) -> void:
+	b.add_theme_color_override("font_color", HOSTILE_ON_WOOD)
+	b.add_theme_color_override("font_pressed_color", HOSTILE_ON_WOOD)
+
+
 ## The built-in UI font plus a tiny symbol font (★ ⚔ ♛ ✓ ...). Browsers have no
 ## system fonts to fall back on, so without it those showed as empty boxes on iPhone.
 static func ui_font() -> Font:
-	var f := FontVariation.new()
-	f.base_font = ThemeDB.fallback_font
-	var sym = load("res://assets/fonts/EldmoorSymbols.ttf")
-	if sym:
-		f.fallbacks = [sym]
-	return f
+	return serif(400)
 
 
 static func _box(bg: Color, border: Color, bw: int, radius: int, copy_margins: StyleBoxFlat = null) -> StyleBoxFlat:
@@ -82,6 +187,8 @@ static func label(text: String, size := 20, color := INK, align := HORIZONTAL_AL
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.horizontal_alignment = align
+	if size >= 24:
+		l.add_theme_font_override("font", serif(700))
 	return l
 
 
@@ -94,7 +201,11 @@ static func button(text: String, cb: Callable, min_w := 0, min_h := 56) -> Butto
 
 
 static func small_button(text: String, cb: Callable) -> Button:
-	return button(text, cb, 56, 48)
+	var b := button(text, cb, 60, 48)
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(st, _plank(st if st != "hover_pressed" else "pressed", true))
+	b.add_theme_stylebox_override("disabled", _plank("disabled", true))
+	return b
 
 
 ## A centred modal panel on a dimmed backdrop, with a "‹ Back" button in its
@@ -103,7 +214,7 @@ static func small_button(text: String, cb: Callable) -> Button:
 ## Returns [backdrop, vbox, back_button or null].
 static func modal(parent: Node, title: String, min_size := Vector2(560, 0), on_back := Callable(), with_back := true) -> Array:
 	var back := ColorRect.new()
-	back.color = Color(0, 0, 0, 0.45)
+	back.color = Color(0.04, 0.025, 0.015, 0.55)
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	back.mouse_filter = Control.MOUSE_FILTER_STOP
 	parent.add_child(back)
@@ -115,7 +226,7 @@ static func modal(parent: Node, title: String, min_size := Vector2(560, 0), on_b
 	center.add_child(panel)
 	# Never ask for more width than the screen has (phones at large UI sizes).
 	var clamp_w := func():
-		if back.size.x > 0:
+		if is_instance_valid(back) and is_instance_valid(panel) and back.size.x > 0:
 			panel.custom_minimum_size.x = minf(min_size.x, back.size.x - 16)
 	back.resized.connect(clamp_w)
 	clamp_w.call_deferred()
