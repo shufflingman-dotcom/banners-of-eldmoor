@@ -218,7 +218,7 @@ func _back() -> void:
 	_close()
 
 
-## Plays the winning race's victory film, then runs after_film (the confetti).
+## Plays the battle's film (victory, castle or defeat), then runs after_film (the confetti).
 ## With no film, after_film runs at once.
 func _play_victory_film(path: String, after_film: Callable) -> void:
 	if path == "" or not Cutscene.available(path):
@@ -270,6 +270,6 @@ func _update() -> void:
 			var cheer := func():
 				if won == human_attacker:
 					Confetti.burst(get_parent() if get_parent() else self)
-			_play_victory_film(Cutscene.victory_film(battle), cheer)
+			_play_victory_film(Cutscene.battle_film(battle), cheer)
 		round_lbl.text = "VICTORY!" if won == human_attacker else "DEFEAT"
 		log_lbl.text = "%s win the field after %d rounds." % ["The attackers" if won else "The defenders", battle.round_no]

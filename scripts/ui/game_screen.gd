@@ -61,11 +61,83 @@ func _ready() -> void:
 
 
 func _process(_d: float) -> void:
+	_update_cover()
 	if _dirty:
 		_dirty = false
 		_refresh()
 	if not _target_btns.is_empty():
 		_place_target_buttons()
+
+
+# ------------------------------------------------------------ map cover
+
+## HUD parts hidden while a full-screen page covers the map -> their visibility before.
+var _hidden_hud := {}
+var _covered := false
+var _hud_off := false
+var _clear_color := Color.BLACK
+
+
+## True while something fills the whole screen (turn guide, battle, film, results),
+## so nothing under it can be seen.
+func map_covered() -> bool:
+	if guide and guide.visible:
+		return true
+	if modal_layer == null:
+		return false
+	for c in modal_layer.get_children():
+		if c is BattleScreen or c is Cutscene:
+			return true
+		if c is EndScreen:
+			if c.covers_map():
+				return true
+		elif c.has_meta("covers_map") and c.visible:
+			return true
+	return false
+
+
+## True once the game is over: the HUD stays away even while the final map shows.
+func _game_ended() -> bool:
+	return modal_layer != null and modal_layer.get_children().any(func(c): return c is EndScreen)
+
+
+## Stops drawing the map (and the HUD on it) under full-screen pages. On iPhone the
+## map was about half the frame time while the turn guide was up.
+func _update_cover() -> void:
+	var now := map_covered()
+	if now != _covered:
+		_covered = now
+		map_view.visible = not now
+		# Pause the whole map (village building, marker polling, art streaming) as well.
+		map_view.process_mode = Node.PROCESS_MODE_DISABLED if now else Node.PROCESS_MODE_INHERIT
+		# The notch and home-bar edges outside the page: dark wood, not the sea colour.
+		if now:
+			_clear_color = RenderingServer.get_default_clear_color()
+			RenderingServer.set_default_clear_color(Color(0.07, 0.05, 0.03))
+		else:
+			RenderingServer.set_default_clear_color(_clear_color)
+	var hide_hud := now or _game_ended()
+	if hide_hud == _hud_off:
+		return
+	_hud_off = hide_hud
+	if hide_hud:
+		_hidden_hud.clear()
+		for c in get_children():
+			if c == guide or c == modal_layer or c == tutorial or not (c is CanvasItem):
+				continue
+			_hidden_hud[c] = c.visible
+			c.visible = false
+	else:
+		for c in _hidden_hud:
+			if is_instance_valid(c):
+				c.visible = _hidden_hud[c]
+		_hidden_hud.clear()
+		_dirty = true
+
+
+func _exit_tree() -> void:
+	if _covered:
+		RenderingServer.set_default_clear_color(_clear_color)
 
 
 # ------------------------------------------------------------ layout
@@ -175,6 +247,10 @@ func _refresh() -> void:
 		guide.refresh()
 	if is_instance_valid(tutorial):
 		tutorial.visible = not guide.visible
+	if _hud_off:
+		for c in _hidden_hud:
+			if is_instance_valid(c):
+				c.visible = false  # still under a full-screen page (see _update_cover)
 
 
 func _fill_card() -> void:
@@ -858,23 +934,37 @@ func _check_game_over() -> void:
 		return
 	_over_shown = true
 	close_guide()
+	# A beaten player sees the defeat film first, then the end screen.
+	var human_won := Game.winner == 0 if not Game.campaign.is_empty() else (Game.winner >= 0 and not Game.is_ai(Game.winner))
+	if not human_won and Cutscene.available(Cutscene.DEFEAT_FILM):
+		map_view.input_enabled = false
+		Cutscene.play(modal_layer, Cutscene.DEFEAT_FILM, _show_game_over)
+		return
+	_show_game_over()
+
+
+func _show_game_over() -> void:
 	if not Game.campaign.is_empty():
 		_campaign_over()
 		return
-	var m := _modal("", 560, Callable(), false)
-	var v: VBoxContainer = m[1]
-	Sound.play("victory" if Game.winner >= 0 and not Game.is_ai(Game.winner) else "defeat")
+	_show_end_screen()
+
+
+## The full-screen Victory / Defeat results with the player's record (EndScreen).
+func _show_end_screen() -> void:
+	map_view.input_enabled = false
+	_cancel_move()
+	selected = -1
+	Game.note_lands()  # the final point on the lands chart
+	var won := EndScreen.player_won()
+	Sound.play("victory" if won else "defeat")
 	Sound.duck_music(5.0)
-	if Game.winner >= 0 and not Game.is_ai(Game.winner):
+	var es := EndScreen.new()
+	es.gs = self
+	modal_layer.add_child(es)
+	if won:
 		Confetti.burst(modal_layer, 1.5)
-	if Game.winner >= 0:
-		var l: Dictionary = Game.lords[Game.winner]
-		v.add_child(Banner.new(l["color"], Data.faction(l["faction"])["emblem"], 80))
-		v.add_child(UIKit.label("%s of %s rules Eldmoor!" % [l["name"], l["house"]], 28, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
-		v.add_child(UIKit.label("Victory, %s." % Game.season_name() if not l["ai"] else "Your banners have fallen.", 18, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER))
-	else:
-		v.add_child(UIKit.label("Every human lord has fallen.", 28, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER))
-	v.add_child(UIKit.button("Return to Title", func(): main.show_title()))
+	_dirty = true
 
 
 func _campaign_over() -> void:
