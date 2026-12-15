@@ -126,6 +126,7 @@ func tick(delta: float, time_s: float) -> bool:
 		if on and _mats[i]:
 			_mats[i].set_shader_parameter("time_s", time_s)
 			_mats[i].set_shader_parameter("zoom", view.camera.zoom.x)
+			_mats[i].set_shader_parameter("mine_glow", view.realm_glow)
 	active = ready
 	return ready
 

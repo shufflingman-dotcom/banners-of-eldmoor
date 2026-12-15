@@ -7,9 +7,9 @@ extends Control
 
 const STEPS := [
 	{"key": "hire", "title": "Hire troops",
-		"hint": "Pick a province, then choose how many soldiers to raise there."},
+		"hint": "Pick a province, then choose how many soldiers to raise there. They cost gold, and come from that land's people.", "help": "army"},
 	{"key": "build", "title": "Build defences",
-		"hint": "Pick a province and strengthen its castle. Walls make defenders fight harder."},
+		"hint": "Castles make a land safer and richer. Building one costs gold from your treasury plus wood, stone and iron stored in that land: forests cut wood, hills and mountains dig stone and iron.", "help": "build"},
 	{"key": "march", "title": "Attack or march",
 		"hint": "Pick an army, then tap the land you want to attack, here or on the map."},
 	{"key": "end", "title": "End your turn",
@@ -139,7 +139,7 @@ func refresh() -> void:
 	var lord: Dictionary = Game.lords[Game.current]
 	_title.text = s["title"]
 	var where := "Step %d of %d" % [step + 1, STEPS.size() - 1] if step < STEPS.size() - 1 else Game.season_name()
-	_sub.text = "%s · %s gold" % [where, UIKit.num(lord["gold"])]
+	_sub.text = "%s · %s gold (+%s a season)" % [where, UIKit.num(lord["gold"]), UIKit.num(HelpBook.taxes_per_season(Game.current))]
 	_next_btn.text = "End Turn" if step == STEPS.size() - 1 else "Next ›"
 	for c in _strip.get_children():
 		c.queue_free()
@@ -153,7 +153,17 @@ func refresh() -> void:
 	_strip_scroll.visible = true
 	_hint = UIKit.label(s["hint"], 16, UIKit.WOOD)
 	_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_body.add_child(_hint)
+	_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if s.has("help"):
+		# The hint, with a "?" beside it that opens the full explanation.
+		var hrow := HBoxContainer.new()
+		hrow.add_child(_hint)
+		var hb := HelpBook.button(gs.modal_layer, s["help"], "? More")
+		hb.custom_minimum_size = Vector2(96, 48)
+		hrow.add_child(hb)
+		_body.add_child(hrow)
+	else:
+		_body.add_child(_hint)
 	var list := _provinces_for(key)
 	if list.is_empty():
 		_strip_scroll.visible = false
@@ -243,6 +253,7 @@ func _fill_hire(p: Dictionary) -> void:
 	row.add_child(UIKit.button("Sell goods here for gold", func():
 		gs.selected = p["id"]
 		gs._show_sell(), 0, BTN_H))
+	row.add_child(UIKit.button("How do I get more gold?", func(): HelpBook.open(gs.modal_layer, "gold"), 0, BTN_H))
 
 
 func _fill_build(p: Dictionary) -> void:

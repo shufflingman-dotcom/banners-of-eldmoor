@@ -11,11 +11,13 @@ uniform sampler2D near_map : filter_nearest;   // r, g = nearest / second neares
 uniform sampler2D field_map : filter_linear;   // r = signed distance to the nearest border, g = distance to the second, b = signed coast distance
 uniform sampler2D noise_map : repeat_enable, filter_linear;
 uniform sampler2D owner_pal : filter_nearest; // 256x1: rgb = owner colour, a = 1 if owned
-uniform sampler2D marks : filter_nearest;     // 256x1: r = move target, g = selected
+uniform sampler2D marks : filter_nearest;     // 256x1: r = move target, g = selected, b = mist, a = the watching player's own land
 uniform vec2 map_px = vec2(2048.0, 1280.0);
 uniform float tint = 0.22;
 uniform float time_s = 0.0;
 uniform float zoom = 1.0;
+// 0 = your realm has its steady gold edge; 1 = the start-of-game reveal (thick pulsing edge, glowing lands).
+uniform float mine_glow = 0.0;
 // Part of the map this sprite shows (x, y, w, h in map UV). The close-up pieces of the painting
 // (HiResLayer) each show one part; the whole-map sprite keeps the default.
 uniform vec4 uv_rect = vec4(0.0, 0.0, 1.0, 1.0);
@@ -258,6 +260,23 @@ void fragment() {
 		}
 		if (max(mk.g, mkn.g) > 0.5) {
 			col = mix(col, mix(vec3(1.0, 0.85, 0.25), vec3(1.0), pulse * 0.5), outline);
+		}
+		// Your own realm: a bright gold edge just inside its outer border, so your lands stand out
+		// from every rival's whatever your colour. At the start of a game it is thick, pulses and
+		// the lands themselves glow (mine_glow).
+		if (mk.a > 0.5) {
+			if (mine_glow > 0.0) {
+				float slow = 0.5 + 0.5 * sin(time_s * 2.6);
+				col = mix(col, vec3(1.0, 0.86, 0.42), mine_glow * (0.16 + 0.16 * slow));
+			}
+			if (na != 0 && mkn.a < 0.5 && da < 8.0) {
+				float gw = clamp(1.6 * mpp, 0.2, 1.6) * (1.0 + 1.6 * mine_glow);
+				float core = 1.0 - smoothstep(gw - 0.7 * mpp, gw + 0.7 * mpp, da);
+				float halo = (1.0 - smoothstep(gw, gw * 2.6 + 1.5 * mpp, da)) * (1.0 - core);
+				float shine = 0.85 + 0.15 * sin(time_s * 2.6) * mine_glow;
+				col = mix(col, col * 0.55, halo * 0.55);
+				col = mix(col, vec3(1.0, 0.84, 0.3) * shine + vec3(0.15) * mine_glow, core);
+			}
 		}
 	}
 	col = mix(water, col, land) * light;

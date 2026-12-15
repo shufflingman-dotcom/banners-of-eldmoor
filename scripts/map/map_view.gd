@@ -23,6 +23,9 @@ var marks_tex: ImageTexture
 var selected := -1
 var targets: Array = []
 var input_enabled := true
+## How strongly your own lands glow: 0 normally (a steady gold edge), 1 during the
+## start-of-game reveal (IntroReveal).
+var realm_glow := 0.0
 ## False if this device could not run the province shader (seen on iPhone): the
 ## painted map then shows plain, and the HUD marks targets with buttons instead.
 var shader_ok := true
@@ -213,6 +216,7 @@ func _process(delta: float) -> void:
 	if not covered:
 		_mat.set_shader_parameter("time_s", _time)
 		_mat.set_shader_parameter("zoom", camera.zoom.x)
+		_mat.set_shader_parameter("mine_glow", realm_glow)
 	detail.visible = Settings.map_details
 	if Settings.map_fog != _fog_setting:
 		_fog_setting = Settings.map_fog
@@ -275,13 +279,20 @@ func refresh() -> void:
 	_update_fog()
 	marks_image.fill(Color(0, 0, 0, 0))
 	for pid in fogged:
-		marks_image.set_pixel(pid + 1, 0, Color(0, 0, 1, 1))
+		marks_image.set_pixel(pid + 1, 0, Color(0, 0, 1, 0))
+	# Alpha marks the watching player's own lands (drawn with a gold edge).
+	var me := Game.viewer() if Game.in_game else -1
+	if me >= 0:
+		for p in Game.provinces:
+			if p["owner"] == me:
+				var m := marks_image.get_pixel(p["id"] + 1, 0)
+				marks_image.set_pixel(p["id"] + 1, 0, Color(m.r, m.g, m.b, 1))
 	for t in targets:
 		var m := marks_image.get_pixel(t + 1, 0)
-		marks_image.set_pixel(t + 1, 0, Color(1, m.g, m.b, 1))
+		marks_image.set_pixel(t + 1, 0, Color(1, m.g, m.b, m.a))
 	if selected >= 0:
 		var m := marks_image.get_pixel(selected + 1, 0)
-		marks_image.set_pixel(selected + 1, 0, Color(m.r, 1, m.b, 1))
+		marks_image.set_pixel(selected + 1, 0, Color(m.r, 1, m.b, m.a))
 	marks_tex.update(marks_image)
 	overlay.refresh()
 
