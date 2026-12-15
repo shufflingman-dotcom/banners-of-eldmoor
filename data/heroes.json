@@ -1,12 +1,17 @@
 {
-  "_doc": "Hero characters. trait: warlord (+melee), marksman (+ranged), rider (+cavalry), warden (+toughness when defending), raider (+all when attacking, plunders gold), steward (feeds and grows the province they stand in). Every hero also gives +5% to all their troops per level.",
+  "_doc": "Hero characters. trait: warlord (+melee), marksman (+ranged), rider (+cavalry), warden (+toughness when defending), raider (+all when attacking, plunders gold), steward (feeds and grows the province they stand in). Every hero also gives +5% to all their troops per level. Each race also has one signature hero (\"signature\": true, listed first) who leads that race's armies from the first turn, cannot be hired, and returns to the capital 3 seasons after falling. \"no_skills\" lists skills a hero can never learn. Heroes marked \"campaign_only\" appear only in the Broken Crown campaign; normal games have just the five signature heroes.",
   "traits": {
     "warlord": {"name": "Warlord", "desc": "Infantry, spears and elites fight 25% harder."},
     "marksman": {"name": "Marksman", "desc": "Ranged troops shoot 30% harder."},
     "rider": {"name": "Horse Lord", "desc": "Cavalry charge 30% harder."},
     "warden": {"name": "Warden", "desc": "Defenders are 25% tougher when this hero holds the walls."},
     "raider": {"name": "Raider", "desc": "Attacks hit 15% harder and plunder gold from captured lands."},
-    "steward": {"name": "Steward", "desc": "The province they stay in harvests more and grows faster."}
+    "steward": {"name": "Steward", "desc": "The province they stay in harvests more and grows faster."},
+    "sovereign": {"name": "Sovereign", "desc": "All troops fight 10% harder, and defenders she leads are 5% tougher."},
+    "archmage": {"name": "Archmage", "desc": "Spells of root and thorn: ranged troops shoot 30% harder and all others fight 10% harder."},
+    "witch": {"name": "Witch-Queen", "desc": "Attacks hit 15% harder, and her curses make castle walls protect defenders 25% less."},
+    "beast": {"name": "Many-Headed Beast", "desc": "Infantry, spears and elites fight 30% harder beside it, and it regrows its heads: four times harder to kill."},
+    "dread": {"name": "Winter's Lord", "desc": "All troops fight 10% harder (25% in winter), and his army is never snowbound."}
   },
   "_skills_doc": "At levels 2, 3, 4 and 5 a hero learns one skill. Human players choose one of two offered; rival lords' heroes pick automatically.",
   "skills": {
@@ -24,29 +29,34 @@
   "max_per_lord": 3,
   "heroes": {
     "men": [
-      {"key": "edric", "name": "Ser Edric Vale", "title": "Knight of the Vale", "trait": "warlord"},
-      {"key": "rowena", "name": "Rowena Thorne", "title": "Captain of Bows", "trait": "marksman"},
-      {"key": "brannoc", "name": "Marshal Brannoc", "title": "Keeper of the Walls", "trait": "warden"}
+      {"key": "redqueen", "name": "The Red Queen", "title": "Queen of the West", "trait": "sovereign", "signature": true},
+      {"key": "edric", "name": "Ser Edric Vale", "title": "Knight of the Vale", "trait": "warlord", "campaign_only": true},
+      {"key": "rowena", "name": "Rowena Thorne", "title": "Captain of Bows", "trait": "marksman", "campaign_only": true},
+      {"key": "brannoc", "name": "Marshal Brannoc", "title": "Keeper of the Walls", "trait": "warden", "campaign_only": true}
     ],
     "elves": [
-      {"key": "aelith", "name": "Aelith Dawnstrider", "title": "Huntress of Silverglade", "trait": "marksman"},
-      {"key": "thalanor", "name": "Thalanor Greycloak", "title": "Warden of the Glades", "trait": "warden"},
-      {"key": "sylvaine", "name": "Sylvaine Moonbough", "title": "Tender of the Groves", "trait": "steward"}
+      {"key": "greenwizard", "name": "The Green Wizard", "title": "Keeper of the Old Woods", "trait": "archmage", "signature": true},
+      {"key": "aelith", "name": "Aelith Dawnstrider", "title": "Huntress of Silverglade", "trait": "marksman", "campaign_only": true},
+      {"key": "thalanor", "name": "Thalanor Greycloak", "title": "Warden of the Glades", "trait": "warden", "campaign_only": true},
+      {"key": "sylvaine", "name": "Sylvaine Moonbough", "title": "Tender of the Groves", "trait": "steward", "campaign_only": true}
     ],
     "darkelves": [
-      {"key": "vexra", "name": "Vexra Nightveil", "title": "Queen of the Duskfen", "trait": "raider"},
-      {"key": "malachar", "name": "Malachar the Hexlord", "title": "Master of Bolts", "trait": "marksman"},
-      {"key": "ilsyth", "name": "Ilsyth Thornheart", "title": "Rider of Nightmares", "trait": "rider"}
+      {"key": "evilina", "name": "Evil Evilina", "title": "Witch of the Black Spires", "trait": "witch", "signature": true},
+      {"key": "vexra", "name": "Vexra Nightveil", "title": "Queen of the Duskfen", "trait": "raider", "campaign_only": true},
+      {"key": "malachar", "name": "Malachar the Hexlord", "title": "Master of Bolts", "trait": "marksman", "campaign_only": true},
+      {"key": "ilsyth", "name": "Ilsyth Thornheart", "title": "Rider of Nightmares", "trait": "rider", "campaign_only": true}
     ],
     "goblins": [
-      {"key": "skarn", "name": "Grizzletooth Skarn", "title": "Warboss of the Red Fang", "trait": "raider"},
-      {"key": "grub", "name": "Big Mother Grub", "title": "Queen of the Warrens", "trait": "steward"},
-      {"key": "snikkit", "name": "Snikkit Quickknife", "title": "Wolf Chief", "trait": "rider"}
+      {"key": "hydra", "name": "The Hydra", "title": "Beast of the Warrens", "trait": "beast", "no_skills": ["healer", "forager"], "signature": true},
+      {"key": "skarn", "name": "Grizzletooth Skarn", "title": "Warboss of the Red Fang", "trait": "raider", "campaign_only": true},
+      {"key": "grub", "name": "Big Mother Grub", "title": "Queen of the Warrens", "trait": "steward", "campaign_only": true},
+      {"key": "snikkit", "name": "Snikkit Quickknife", "title": "Wolf Chief", "trait": "rider", "campaign_only": true}
     ],
     "barbarians": [
-      {"key": "hrodvar", "name": "Hrodvar Ironhide", "title": "Chief of the Clans", "trait": "warlord"},
-      {"key": "sigrun", "name": "Sigrun Stormcaller", "title": "Raid Leader", "trait": "rider"},
-      {"key": "ulf", "name": "Old Ulf Greybeard", "title": "Hill Warden", "trait": "warden"}
+      {"key": "paleking", "name": "The Pale King", "title": "Lord of the Frozen North", "trait": "dread", "no_skills": ["pathfinder"], "signature": true},
+      {"key": "hrodvar", "name": "Hrodvar Ironhide", "title": "Chief of the Clans", "trait": "warlord", "campaign_only": true},
+      {"key": "sigrun", "name": "Sigrun Stormcaller", "title": "Raid Leader", "trait": "rider", "campaign_only": true},
+      {"key": "ulf", "name": "Old Ulf Greybeard", "title": "Hill Warden", "trait": "warden", "campaign_only": true}
     ]
   }
 }
