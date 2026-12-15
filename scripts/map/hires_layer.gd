@@ -95,7 +95,8 @@ func tick(delta: float, time_s: float) -> bool:
 		return false
 	_away = 0.0
 	var ready := true
-	var loaded_one := false
+	# A piece takes a moment to unpack: don't stall a glide or zoom with it, load once it settles.
+	var loaded_one := view.is_easing()
 	for i in want:
 		if _pieces[i].texture == null:
 			if loaded_one:

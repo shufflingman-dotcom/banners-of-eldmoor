@@ -157,6 +157,12 @@ func _probe_shader() -> void:
 	shader_checked.emit(shader_ok)
 
 
+## True while the camera is gliding, easing its zoom or sliding after a flick (not while the
+## player's own finger moves it). Heavy work such as loading map pieces waits for it.
+func is_easing() -> bool:
+	return _glide_to != Vector2.INF or _vel != Vector2.ZERO or absf(camera.zoom.x - _zoom_goal) > _zoom_goal * 0.01
+
+
 ## The part of the map on screen, in map units.
 func visible_map_rect() -> Rect2:
 	var size := get_viewport_rect().size / camera.zoom.x
