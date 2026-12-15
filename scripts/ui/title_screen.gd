@@ -29,6 +29,14 @@ var _t := 0.0
 var _look := Vector2.ZERO
 var _look_target := Vector2.ZERO
 var _bg: TextureRect
+## Ollie's 20 second battle scene, looping silently behind the menu (null if it
+## could not play: the painted world shows instead).
+var _film: VideoStreamPlayer
+var _film_age := 0.0
+var _film_last := -1.0
+var _film_still := 0.0
+var _film_live := false
+const FILM := "res://assets/video/title_loop.ogv"
 var _shade: ColorRect
 var _motes: CPUParticles2D
 var _mode := ""
@@ -82,6 +90,7 @@ func _build_backdrop() -> void:
 	_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_bg)
+	_build_film()
 	_shade = ColorRect.new()
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sm := ShaderMaterial.new()
@@ -120,6 +129,53 @@ func _build_backdrop() -> void:
 	fade.colors = PackedColorArray([Color(1, 0.8, 0.45, 0), Color(1, 0.86, 0.55, 0.7), Color(1, 0.78, 0.45, 0.5), Color(1, 0.6, 0.3, 0)])
 	_motes.color_ramp = fade
 	add_child(_motes)
+
+
+## The battle film behind the menu. It starts invisible over the painted world and
+## fades in once its picture is really moving; if it never moves (a browser that
+## cannot decode it), it is removed and the painting stays.
+func _build_film() -> void:
+	if not Settings.title_film or not ResourceLoader.exists(FILM):
+		return
+	var stream = load(FILM)
+	if stream == null:
+		return
+	_film = VideoStreamPlayer.new()
+	_film.name = "TitleFilm"
+	_film.stream = stream
+	_film.expand = true
+	_film.loop = true
+	_film.volume_db = -80.0  # silent: the title music plays over it
+	_film.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_film.modulate.a = 0.0
+	add_child(_film)
+	_film.finished.connect(func():
+		if is_instance_valid(_film):
+			_film.play())  # in case a browser ignores loop
+	_film.play()
+
+
+func _update_film(delta: float) -> void:
+	if _film == null:
+		return
+	_film_age += delta
+	var pos := _film.stream_position
+	if not is_equal_approx(pos, _film_last):
+		_film_last = pos
+		_film_still = 0.0
+		if _film_age > 0.3:
+			_film_live = true
+	else:
+		_film_still += delta
+	if _film_live:
+		_film.modulate.a = minf(1.0, _film.modulate.a + delta * 1.5)
+		_bg.visible = _film.modulate.a < 1.0  # nothing to draw under a solid film
+	# Never started, or froze mid-way: give up on the film and show the painting.
+	if (not _film_live and _film_age > 4.0) or (_film_live and _film_still > 3.0):
+		print("Title film stopped; showing the painted world")
+		_film.queue_free()
+		_film = null
+		_bg.visible = true
 
 
 # ------------------------------------------------------------------ the panel
@@ -478,6 +534,7 @@ func _input(ev: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_look = _look.lerp(_look_target, 1.0 - exp(-delta * 3.0))
+	_update_film(delta)
 	_apply_motion()
 	# Buttons: a gleam runs down the menu every few seconds; highlighted ones glow.
 	var cycle := fmod(_t, 6.0)
@@ -507,6 +564,11 @@ func _apply_motion() -> void:
 		var zoom := maxf(full.size.x / ts.x, full.size.y / ts.y) * (1.09 + 0.02 * sin(_t * 0.07))
 		_bg.size = ts * zoom
 		_bg.position = full.position + (full.size - _bg.size) * Vector2(0.5, 0.53) - look * Vector2(18, 11)
+	if _film:
+		# Cover the window (16:9 film, cropped), drifting a little with the eye.
+		var fz := maxf(full.size.x / 16.0, full.size.y / 9.0) * 1.06
+		_film.size = Vector2(16.0, 9.0) * fz
+		_film.position = full.position + (full.size - _film.size) * 0.5 - look * Vector2(10, 6)
 	(_shade.material as ShaderMaterial).set_shader_parameter("drift", look * 0.01)
 	if _column:
 		# The panel floats a touch nearer than the world.
