@@ -9,6 +9,9 @@ a phone. These copies keep the painting but shrink it to dialog size:
   (edges spliced to a slice of the middle), so tiny buttons like "+10" keep their
   text clear of the brass studs
 
+They are not powers of two, so their .import files keep mipmaps off (iPhone
+draws nothing otherwise; see tools/art/pot_guard.py).
+
 Run: python3 tools/art/build_ui_kit.py   (needs pillow)
 """
 import os
