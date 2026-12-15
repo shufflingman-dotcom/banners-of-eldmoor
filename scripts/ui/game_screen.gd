@@ -934,6 +934,16 @@ func _check_game_over() -> void:
 		return
 	_over_shown = true
 	close_guide()
+	# A beaten player sees the defeat film first, then the end screen.
+	var human_won := Game.winner == 0 if not Game.campaign.is_empty() else (Game.winner >= 0 and not Game.is_ai(Game.winner))
+	if not human_won and Cutscene.available(Cutscene.DEFEAT_FILM):
+		map_view.input_enabled = false
+		Cutscene.play(modal_layer, Cutscene.DEFEAT_FILM, _show_game_over)
+		return
+	_show_game_over()
+
+
+func _show_game_over() -> void:
 	if not Game.campaign.is_empty():
 		_campaign_over()
 		return

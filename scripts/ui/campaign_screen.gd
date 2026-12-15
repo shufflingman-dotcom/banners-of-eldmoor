@@ -48,7 +48,7 @@ func _ready() -> void:
 		ot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		ot.custom_minimum_size = Vector2(420, 0)
 		col.add_child(ot)
-		var b := UIKit.button("Replay" if done else "Play", func(): _briefing(i), 120, 52)
+		var b := UIKit.button("Replay" if done else "Play", func(): _open_chapter(i), 120, 52)
 		b.disabled = not open
 		row.add_child(b)
 	var heroes: Dictionary = prog["heroes"]
@@ -70,6 +70,14 @@ func _ready() -> void:
 	modal_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(modal_layer)
+
+
+## Chapter I opens with the campaign's intro film (tap to skip), then its briefing.
+func _open_chapter(i: int) -> void:
+	if i == 0 and Cutscene.available(Cutscene.CAMPAIGN_INTRO):
+		Cutscene.play(modal_layer, Cutscene.CAMPAIGN_INTRO, _briefing.bind(i))
+	else:
+		_briefing(i)
 
 
 func _briefing(i: int) -> void:
