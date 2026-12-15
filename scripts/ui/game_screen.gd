@@ -648,6 +648,9 @@ func _on_tap(id: int) -> void:
 		Sound.play("select", 0.05)
 	selected = id
 	_dirty = true
+	# Your own castle: show what the realm makes (its card stays open behind).
+	if id == _me()["capital"] and Game.provinces[id]["owner"] == Game.current and _peek.is_empty():
+		show_income()
 
 
 func _deselect() -> void:
@@ -701,11 +704,22 @@ func _resume_guide_march() -> void:
 			open_guide("march")
 
 
-func _go_capital() -> void:
+func _go_capital(wealth := true) -> void:
 	var cap: int = _me()["capital"]
 	selected = cap
 	map_view.focus_on(cap)
 	_dirty = true
+	if wealth:
+		show_income()
+
+
+## The realm's wealth: what each land makes a season, and what taking more would add.
+func show_income() -> void:
+	for c in modal_layer.get_children():
+		if c.has_meta("income_screen"):
+			return
+	map_view.input_enabled = false
+	IncomeScreen.open(self)
 
 
 # ------------------------------------------------------------ dialogs

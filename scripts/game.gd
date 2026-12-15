@@ -404,8 +404,6 @@ func _start_turn_economy(lord_id: int) -> void:
 			lord.erase("shaken")
 			if not lord["ai"]:
 				chronicle.append("Your realm has steadied after the fall of your old capital.")
-	var fac := Data.faction(lord["faction"])
-	var season_food: float = [0.9, 1.2, 1.5, 0.3][season]
 	var income := 0
 	for p in provinces:
 		if p["owner"] != lord_id:
@@ -416,16 +414,11 @@ func _start_turn_economy(lord_id: int) -> void:
 		p["snowbound"] = false
 		if p.has("siege"):
 			continue  # cut off by a siege camp: no harvest, taxes or growth
-		var t: Dictionary = Data.TERRAIN[p["terrain"]]
-		var scale: float = p["pop"] / 100.0
-		p["food"] += int(t["food"] * scale * season_food)
-		p["wood"] += int(t["wood"] * scale)
-		p["stone"] += int(t["stone"] * scale)
-		p["iron"] += int(t["iron"] * scale)
-		income += int(p["pop"] * 0.07 * fac["tax"] * Data.CASTLES[p["castle"]]["tax"])
-		if p["pop"] < _pop_cap(p) and season != 3:
-			var grow := int(p["pop"] * 0.04 * fac["growth"]) + 1
-			p["pop"] = mini(p["pop"] + grow, _pop_cap(p))
+		var y := province_yield(p, lord_id)
+		for r in Data.RESOURCES:
+			p[r] += y[r]
+		income += y["gold"]
+		p["pop"] += y["people"]
 	_feed_realm(lord_id)
 	if lord["ai"]:
 		income = int(income * Data.AI_GOLD_BONUS[difficulty])
@@ -437,6 +430,27 @@ func _start_turn_economy(lord_id: int) -> void:
 			chronicle.append("Autumn harvest fair: the markets bring in %s extra gold." % UIKit.num(harvest))
 	lord["gold"] += income
 	_stat_add(lord_id, "gold_earned", income)
+
+
+## What one land makes for `lord_id` in a season (`at_season`, default the current one):
+## taxes (before the lord's handicaps and the autumn fair), goods and new people.
+## The start of each turn adds exactly this; the realm income screen shows it.
+func province_yield(p: Dictionary, lord_id: int, at_season := -1) -> Dictionary:
+	var s := season if at_season < 0 else at_season
+	var y := {"gold": 0, "food": 0, "wood": 0, "stone": 0, "iron": 0, "people": 0}
+	if p.has("siege") or lord_id < 0 or lord_id >= lords.size():
+		return y
+	var fac := Data.faction(lords[lord_id]["faction"])
+	var t: Dictionary = Data.TERRAIN[p["terrain"]]
+	var scale: float = p["pop"] / 100.0
+	y["food"] = int(t["food"] * scale * [0.9, 1.2, 1.5, 0.3][s])
+	y["wood"] = int(t["wood"] * scale)
+	y["stone"] = int(t["stone"] * scale)
+	y["iron"] = int(t["iron"] * scale)
+	y["gold"] = int(p["pop"] * 0.07 * fac["tax"] * Data.CASTLES[p["castle"]]["tax"])
+	if p["pop"] < _pop_cap(p) and s != 3:
+		y["people"] = mini(int(p["pop"] * 0.04 * fac["growth"]) + 1, _pop_cap(p) - p["pop"])
+	return y
 
 
 ## Soldiers and peasants eat. Each province feeds itself first, then the

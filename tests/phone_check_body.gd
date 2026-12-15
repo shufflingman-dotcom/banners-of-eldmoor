@@ -124,6 +124,10 @@ func _run() -> void:
 		await _check(main, slug, "scouts_dialog", dev)
 		for c in gs.modal_layer.get_children():
 			c.free()
+		gs.show_income()
+		await _check(main, slug, "wealth", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
 		gs._show_menu()
 		await _check(main, slug, "menu", dev)
 		for c in gs.modal_layer.get_children():

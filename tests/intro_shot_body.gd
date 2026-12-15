@@ -106,5 +106,34 @@ func _run() -> void:
 		await process_frame
 	gs._show_realm()
 	await _snap("10_realm")
+	for c in gs.modal_layer.get_children():
+		c.queue_free()
+	await process_frame
+	# My Castle: the realm's wealth screen, with sums that match the real start of turn.
+	gs._go_capital()
+	await create_timer(0.5).timeout
+	var inc = gs.modal_layer.get_children().filter(func(c): return c.has_meta("income_screen"))
+	_check("My Castle opens the wealth screen", inc.size() == 1)
+	await _snap("11_wealth")
+	var sc = inc[0].find_child("*", true, false) if inc.size() == 1 else null
+	for c in gs.modal_layer.get_children():
+		if c is CanvasItem:
+			var scs = c.find_children("*", "ScrollContainer", true, false)
+			if not scs.is_empty():
+				scs[0].scroll_vertical = 100000
+	await _snap("12_wealth_lands_to_take")
+	for c in gs.modal_layer.get_children():
+		c.queue_free()
+	await process_frame
+	gs._on_tap(Game.lords[0]["capital"])
+	await process_frame
+	_check("tapping your castle opens it too", gs.modal_layer.get_children().any(func(c): return c.has_meta("income_screen")))
+	# province_yield is what the start of a turn really adds.
+	var cp: Dictionary = Game.provinces[Game.lords[0]["capital"]]
+	cp["pop"] = 1000
+	var y: Dictionary = Game.province_yield(cp, 0)
+	var before: int = cp["wood"]
+	Game._start_turn_economy(0)
+	_check("yield matches the turn's wood", cp["wood"] >= before + y["wood"] - 1 or cp.has("siege"))
 	print("%d problem(s)" % fails)
 	quit(1 if fails > 0 else 0)
