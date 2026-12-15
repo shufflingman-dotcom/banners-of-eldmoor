@@ -49,6 +49,10 @@ func _init(a_lord: int, d_lord: int, prov: int, src: int, a_army: Dictionary, d_
 func set_heroes(a_hero: int, d_hero: int) -> void:
 	att_hero = a_hero
 	def_hero = d_hero
+	if castle_level > 0 and Heroes.wall_mult(a_hero) < 1.0:
+		var land: float = 1.0 + Data.TERRAIN[terrain]["def"]
+		var walls: float = castle_mult / land
+		castle_mult = (1.0 + (walls - 1.0) * Heroes.wall_mult(a_hero)) * land
 
 
 static func total(army: Dictionary) -> int:

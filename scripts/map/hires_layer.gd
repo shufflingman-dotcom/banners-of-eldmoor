@@ -54,6 +54,13 @@ func setup(base_mat: ShaderMaterial) -> void:
 			_pieces.append(s)
 
 
+func set_season(snow: float, tint: Vector3) -> void:
+	for m in _mats:
+		if m:
+			m.set_shader_parameter("snow", snow)
+			m.set_shader_parameter("season_tint", tint)
+
+
 ## The device could not run the province shader: draw the pieces plain, like the base map.
 func drop_shader() -> void:
 	for s in _pieces:
