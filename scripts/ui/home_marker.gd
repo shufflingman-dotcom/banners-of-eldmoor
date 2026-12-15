@@ -21,7 +21,7 @@ const DARK := Color(0.16, 0.10, 0.05, 0.92)
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	home_btn = UIKit.button("♛ Home", func(): gs._go_capital(), 110, 52)
+	home_btn = UIKit.button("♛ Home", func(): gs._go_capital(false), 110, 52)
 	home_btn.name = "HomeButton"
 	home_btn.tooltip_text = "Fly back to your castle"
 	home_btn.visible = false
