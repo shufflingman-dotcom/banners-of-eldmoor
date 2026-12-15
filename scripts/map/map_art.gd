@@ -90,8 +90,14 @@ static func _with_mipmaps(t: Texture2D) -> Texture2D:
 		img.decompress()
 	if img.has_mipmaps():
 		return t  # imported with mipmaps already (the project default), nothing to rebuild
+	if not _pot(img.get_width()) or not _pot(img.get_height()):
+		return t  # iPhone draws nothing for mipmaps on sides that are not powers of two
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
+
+
+static func _pot(n: int) -> bool:
+	return n > 0 and (n & (n - 1)) == 0
 
 
 ## All variants of a sprite, preferring the race's own versions.

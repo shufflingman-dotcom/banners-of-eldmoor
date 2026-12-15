@@ -9,7 +9,11 @@ engine can draw long runs of them at once.
 Reads assets/map/sprites/*.png (castles stay separate: the overlay draws them one at a time
 anyway) and writes assets/map/atlas/sprites_<n>.png plus assets/map/atlas/atlas.json
 ({name: [page, x, y, w, h]}). MapArt uses the atlas when it is there. The terrain pieces in
-assets/map/overlays go the same way into terrain_<n>.png and terrain.json (TerrainOverlay).
+assets/map/overlays go the same way into terrain_<n>.png and terrain.json (TerrainOverlay), and
+the map's name tabs (assets/ui/map/label_*.png) into labels_<n>.png and labels.json.
+
+Every page is a power of two on both sides: iPhone browsers show nothing at all for a picture
+with mipmaps whose sides are not powers of two (see tools/art/pot_guard.py).
 
 Run after tools/art/build_map_art.py:
     python3 tools/art/build_sprite_atlas.py
@@ -33,6 +37,8 @@ def main():
     pack(sprites, "sprites", "atlas.json")
     # Ollie's painted mountains, hills and woods (TerrainOverlay) get their own page(s).
     pack(sorted(glob.glob(os.path.join(ROOT, "assets", "map", "overlays", "*.png"))), "terrain", "terrain.json")
+    # The name and count tabs over each province (MapLabel), one shared page.
+    pack(sorted(glob.glob(os.path.join(ROOT, "assets", "ui", "map", "label_*.png"))), "labels", "labels.json")
     fields()
 
 

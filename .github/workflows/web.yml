@@ -33,6 +33,7 @@ jobs:
           mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot
       - name: Import and smoke test
         run: |
+          python3 tools/art/pot_guard.py
           ./godot --headless --import || true
           ./godot --headless -s res://tests/sim.gd
           ./godot --headless -s res://tests/content.gd

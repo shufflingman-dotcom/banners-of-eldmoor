@@ -29,6 +29,33 @@ func _ready() -> void:
 		_sync_achievements()
 		for f in CLOUD_FILES:
 			cloud_pull("user://" + f)
+	_watch_web_updates()
+
+
+# ------------------------------------------------------------ Web app updates
+
+## How long after launch a new version may still reload the page by itself (ms). Later than
+## that a game may be under way, so the update waits for the next launch, where it is applied
+## straight away.
+const WEB_UPDATE_WINDOW_MS := 45000
+
+
+## The home-screen web app (iPhone) keeps the game in its offline cache and would go on running
+## an old version. When a new one has been downloaded, switch to it at once while still on the
+## title screen, instead of only after the app has been fully closed.
+func _watch_web_updates() -> void:
+	if not OS.has_feature("web"):
+		return
+	JavaScriptBridge.pwa_update_available.connect(_on_web_update)
+	if JavaScriptBridge.pwa_needs_update():
+		_on_web_update()
+
+
+func _on_web_update() -> void:
+	if Time.get_ticks_msec() > WEB_UPDATE_WINDOW_MS:
+		return
+	print("New version found: reloading")
+	JavaScriptBridge.pwa_update()
 
 
 func _process(_d: float) -> void:

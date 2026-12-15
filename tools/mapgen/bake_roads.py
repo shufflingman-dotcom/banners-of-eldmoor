@@ -32,9 +32,9 @@ def load():
         d = json.load(f)
     ids = np.asarray(Image.open(os.path.join(MAP, "province_ids.png")))[..., 0].astype(int) - 1
     w, h = d["width"], d["height"]
-    hd = np.asarray(Image.open(os.path.join(MAP, "terrain_hd.jpg")).convert("RGB")).astype(np.float32) / 255.0
-    sy, sx = hd.shape[0] // h, hd.shape[1] // w
-    hd = hd[: h * sy, : w * sx].reshape(h, sy, w, sx, 3).mean(axis=(1, 3))
+    # The painting is 4096 x 2048 (powers of two for iPhone), not a whole multiple of the map.
+    hd = Image.open(os.path.join(MAP, "terrain_hd.jpg")).convert("RGB").resize((w, h), Image.BOX)
+    hd = np.asarray(hd).astype(np.float32) / 255.0
     r, g, b = hd[..., 0], hd[..., 1], hd[..., 2]
     river = (b - r > 0.07) & (b - g > -0.07)
     sea = ids < 0
