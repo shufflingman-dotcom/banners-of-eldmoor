@@ -264,9 +264,9 @@ func _build_column(mode: String) -> void:
 	_column.move_child(panel, 1)
 
 	var inset := Vector2(38, 30) if mode == "narrow" else Vector2(70, 34)
-	var ver := _label("v" + str(ProjectSettings.get_setting("application/config/version")), null, 15, Color("#513827"))
-	ver.size = Vector2(200, 20)
-	ver.position = Vector2((w - 200.0) * 0.5, h - (55.0 if mode == "wide" else inset.y + 44.0))
+	var ver := _label(BuildInfo.text(), null, 15, Color("#513827"))
+	ver.size = Vector2(340, 20)
+	ver.position = Vector2((w - 340.0) * 0.5, h - (64.0 if mode == "wide" else inset.y + 44.0))
 	_column.add_child(ver)
 
 
