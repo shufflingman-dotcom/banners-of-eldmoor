@@ -85,7 +85,9 @@ func _sync() -> void:
 		var fid: String = Game.lords[o]["faction"] if o >= 0 else ""
 		var col: Color = Game.lords[o]["color"] if o >= 0 else Color(0.55, 0.5, 0.45)
 		var is_cap: bool = o >= 0 and Game.lords[o]["capital"] == p["id"]
-		var sig := [o, p["castle"], men, p["moved"], is_cap, fid, col]
+		# Under the mist you can tell whose land it is, but not how many men stand there.
+		var hidden: bool = view != null and view.is_fogged(p["id"])
+		var sig := [o, p["castle"], men, p["moved"], is_cap, fid, col, hidden]
 		var m: Marker = _markers[i]
 		if m.sig == sig:
 			continue
@@ -93,7 +95,7 @@ func _sync() -> void:
 		m.set_state(p["id"], p["castle"], col, fid, is_cap, men if o >= 0 else 0, p["moved"], o >= 0)
 		m.set_zoom(_zoom if _zoom > 0.0 else 1.0)
 		var cl: MapLabel = _counts[i]
-		cl.text = UIKit.short_num(men)
+		cl.text = "?" if hidden else UIKit.short_num(men)
 		cl.colour = Color(1, 0.95, 0.8) if o >= 0 else Color(0.8, 0.8, 0.8)
 		cl.tab = MapLabel.tab_for(fid)
 		var nl: MapLabel = _names[i]

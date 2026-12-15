@@ -114,6 +114,7 @@ func _graphics_page() -> void:
 		Settings.max_fps = Settings.FPS_CHOICES[i]
 		Settings.apply_graphics()))
 	_page_box.add_child(_toggle("Villages and folk when zoomed in", Settings.map_details, func(on): Settings.map_details = on))
+	_page_box.add_child(_toggle("Mist over lands you have not explored", Settings.map_fog, func(on): Settings.map_fog = on))
 	_page_box.add_child(_toggle("Battle film behind the title menu", Settings.title_film, func(on): Settings.title_film = on))
 
 

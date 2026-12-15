@@ -30,6 +30,7 @@ var window_mode := WINDOWED
 var vsync := true
 var max_fps := 0
 var map_details := true  ## villages, fields and folk when zoomed in
+var map_fog := true  ## mist over lands you have not explored yet
 var title_film := true  ## the battle film behind the title menu (off: the painted world)
 
 # --- interface
@@ -80,6 +81,7 @@ func load_settings() -> void:
 		vsync = bool(cfg.get_value("graphics", "vsync", vsync))
 		max_fps = int(cfg.get_value("graphics", "max_fps", max_fps))
 		map_details = bool(cfg.get_value("graphics", "map_details", map_details))
+		map_fog = bool(cfg.get_value("graphics", "map_fog", map_fog))
 		title_film = bool(cfg.get_value("graphics", "title_film", title_film))
 		ui_scale = float(cfg.get_value("interface", "ui_scale", ui_scale))
 		screen_margin = int(cfg.get_value("interface", "screen_margin", screen_margin))
@@ -102,6 +104,7 @@ func save_settings() -> void:
 	cfg.set_value("graphics", "vsync", vsync)
 	cfg.set_value("graphics", "max_fps", max_fps)
 	cfg.set_value("graphics", "map_details", map_details)
+	cfg.set_value("graphics", "map_fog", map_fog)
 	cfg.set_value("graphics", "title_film", title_film)
 	cfg.set_value("interface", "ui_scale", ui_scale)
 	cfg.set_value("interface", "screen_margin", screen_margin)

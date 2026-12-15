@@ -36,7 +36,7 @@ func _run() -> void:
 	gs.close_guide()
 	var mv = gs.map_view
 	var t0 := Time.get_ticks_msec()
-	while mv.terrain_art.is_processing() and Time.get_ticks_msec() - t0 < 20000:
+	while not mv.terrain_art.done() and Time.get_ticks_msec() - t0 < 20000:
 		await process_frame  # terrain pieces build over a few frames
 	print("terrain overlay pieces: ", mv.terrain_art.pieces)
 	mv.jump_to(game.map_size / 2, 0.62)

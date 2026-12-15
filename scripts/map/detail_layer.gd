@@ -72,7 +72,7 @@ func _process(delta: float) -> void:
 			built = true
 			node = _make_node(p)
 		node.visible = true
-		node.show_at(p, va, life, SMALL_ANIMATIONS)
+		node.show_at(p, va, life, SMALL_ANIMATIONS, view.is_fogged(pid))
 
 
 ## While the map is zoomed out: load the painted art a file at a time, then build the villages
@@ -141,6 +141,7 @@ class Village extends Node2D:
 	var near: Layer   # houses again in depth order with trees, props, animals and villagers
 	var _a := -1.0
 	var _life := -1.0
+	var _fogged := false
 
 	func _init(layer: DetailLayer, p: Dictionary, v: Dictionary) -> void:
 		owner_id = p["owner"]
@@ -151,14 +152,16 @@ class Village extends Node2D:
 		add_child(near)
 
 	## Fades the village in. Repaints it if the province changed hands (roofs and race art).
-	func show_at(p: Dictionary, a: float, life: float, animated: bool) -> void:
+	func show_at(p: Dictionary, a: float, life: float, animated: bool, fogged := false) -> void:
 		if p["owner"] != owner_id:
 			owner_id = p["owner"]
 			far.queue_redraw()
 			near.queue_redraw()
-		if a != _a:
+		if a != _a or fogged != _fogged:
 			_a = a
-			modulate.a = a
+			_fogged = fogged
+			# Villages in unexplored lands stand pale in the mist.
+			modulate = Color(MapView.FOG_TINT, a * MapView.FOG_TINT.a) if fogged else Color(1, 1, 1, a)
 		if life != _life:
 			_life = life
 			near.visible = life > 0.0

@@ -36,7 +36,7 @@ func _run() -> void:
 	var cfg := []
 	for i in 5:
 		cfg.append({"name": "L%d" % i, "house": "H%d" % i, "faction": Data.FACTION_ORDER[i], "ai": i != 0, "color": Data.LORD_COLORS[i]})
-	game.new_game(cfg, 1)
+	game.new_game(cfg, 1, {"seed": 4242})  # same map setup every run, so runs compare
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -46,6 +46,8 @@ func _run() -> void:
 	await create_timer(0.6).timeout
 	for m in gs.modal_layer.get_children():
 		m.queue_free()
+	if gs.has_method("close_guide"):
+		gs.close_guide()  # the full-screen turn guide hides (and pauses) the map
 	var mv = gs.map_view
 	var cam: Camera2D = mv.camera
 	var cap: Vector2 = game.provinces[game.lords[0]["capital"]]["center"]
