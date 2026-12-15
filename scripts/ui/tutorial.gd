@@ -11,6 +11,7 @@ var step := 0
 var title_lbl: Label
 var body_lbl: Label
 var next_btn: Button
+var help_btn: Button
 var progress_lbl: Label
 var _start := {}
 var _pulse := 0.0
@@ -18,11 +19,15 @@ var _pulse := 0.0
 ## Each step: title, text, and the check that completes it ("" = Next button).
 var steps := [
 	{"title": "Welcome, my lord", "check": "",
-		"text": "Eldmoor is split into provinces. Your banner flies over your capital and the lands around it. Drag to move the map, pinch or scroll to zoom."},
+		"text": "Eldmoor is split into provinces. Your lands have a shining gold edge, and the gold arrow marks your castle. Drag to move the map, pinch or scroll to zoom."},
 	{"title": "Your castle", "check": "select_capital",
 		"text": "Tap your capital (or press My Castle) to open its province card."},
 	{"title": "The province card", "check": "",
 		"text": "The card shows who lives here, the food and goods stored, and the soldiers stationed. Sell turns spare goods into gold, Hire raises troops, Build adds walls."},
+	{"title": "Getting richer", "check": "", "help": "gold",
+		"text": "Each season every land you hold pays taxes (more people, more gold) and makes goods from its ground: plains grow food, forests cut wood, hills and mountains dig stone and iron. More lands, more of everything."},
+	{"title": "Building", "check": "", "help": "build",
+		"text": "Press Build on one of your lands. A castle costs gold plus wood, stone and iron stored in that land. It makes defenders fight harder, raises taxes and gives room for more people."},
 	{"title": "Raise an army", "check": "hired",
 		"text": "Press Hire and recruit some troops. Spears beat cavalry, cavalry rides down archers, and archers shoot before the melee."},
 	{"title": "March to war", "check": "marched",
@@ -75,6 +80,8 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	v.add_child(row)
+	help_btn = UIKit.button("? How it works", func(): HelpBook.open(gs.modal_layer, steps[step].get("help", "lands")), 0, 48)
+	row.add_child(help_btn)
 	row.add_child(UIKit.button("Skip tutorial", _finish, 0, 48))
 	next_btn = UIKit.button("Next", _advance, 110, 48)
 	row.add_child(next_btn)

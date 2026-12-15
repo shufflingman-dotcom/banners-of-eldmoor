@@ -14,6 +14,8 @@ var modal_layer: Control
 var guide: TurnGuide
 var guide_btn: Button
 var victory_bar: VictoryBar
+var home_marker: HomeMarker  # "Your castle" arrow over the capital, Home button when it's off screen
+var zoom_box: VBoxContainer
 
 var selected := -1
 var move_mode := false
@@ -44,6 +46,9 @@ func _ready() -> void:
 	_target_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_target_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_target_layer)
+	home_marker = HomeMarker.new()
+	home_marker.gs = self
+	add_child(home_marker)
 	_build_mode_bar()
 	_build_victory_bar()
 	_build_peek_bar()
@@ -218,6 +223,7 @@ func _build_zoom_buttons() -> void:
 	box.offset_left = 252
 	box.offset_bottom = -12
 	add_child(box)
+	zoom_box = box
 	box.add_child(UIKit.button("+", func(): map_view.zoom_step(1.6), 60, 60))
 	box.add_child(UIKit.button("-", func(): map_view.zoom_step(1.0 / 1.6), 60, 60))
 
@@ -476,7 +482,7 @@ func _build_target_buttons() -> void:
 		var b := UIKit.button(("⚔ Attack %s" if hostile else "➜ %s") % p["name"], func(): _on_tap(t), 0, 50)
 		b.add_theme_font_size_override("font_size", 17)
 		if hostile:
-			b.add_theme_color_override("font_color", UIKit.ACCENT)
+			UIKit.hostile(b)
 		b.tooltip_text = "%s · %s" % [p["name"], Game.owner_name(p["owner"])]
 		_target_layer.add_child(b)
 		_target_btns[t] = b
@@ -586,6 +592,7 @@ func _show_sell() -> void:
 	var v: VBoxContainer = m[1]
 	var need := int(ceil(Game.food_upkeep(p["army"]) + p["pop"] * 0.03))
 	v.add_child(UIKit.label("Your people and soldiers here eat about %d food a season." % need, 16, UIKit.WOOD))
+	v.add_child(_wrap_to(UIKit.label("Goods are made by each land every season. Selling turns what you can spare into gold for your treasury.", 15, UIKit.WOOD), 580))
 	var counters := {}
 	var total_lbl := UIKit.label("", 22, UIKit.ACCENT, HORIZONTAL_ALIGNMENT_CENTER)
 	var upd := func():
@@ -609,6 +616,7 @@ func _show_sell() -> void:
 	btns.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(btns)
 	btns.add_child(UIKit.button("Cancel", func(): _close(m[0]), 160))
+	btns.add_child(HelpBook.button(modal_layer, "goods", "? Help"))
 	btns.add_child(UIKit.button("Sell", func():
 		var sold := 0
 		for r in counters:
@@ -692,6 +700,8 @@ func fill_hire(v: VBoxContainer, p: Dictionary, done: Callable, cancel := Callab
 				Game.hire(p, uid, counters[uid].value)
 		done.call())
 	btns.add_child(hire_btn)
+	if cancel.is_valid():  # the guide's Hire step has its own help button
+		btns.add_child(HelpBook.button(modal_layer, "army", "? Help"))
 
 
 func _wrap(l: Label) -> Label:
@@ -720,23 +730,67 @@ func _show_build() -> void:
 
 
 ## Builds the castle-upgrade controls for `p` into `v`; `done` runs after building.
+## Says in plain words what a castle does, what it costs, what is still missing and
+## where that comes from (HelpBook "build" has the whole story).
 func fill_build(v: VBoxContainer, p: Dictionary, done: Callable) -> void:
 	var cur: Dictionary = Data.CASTLES[p["castle"]]
-	v.add_child(UIKit.label("Current defences: %s" % ("none" if p["castle"] == 0 else cur["name"]), 20))
+	var wrap_w := 520.0
+	v.add_child(UIKit.label("Defences here: %s" % ("none yet" if p["castle"] == 0 else cur["name"]), 20))
 	if p["castle"] >= Data.CASTLES.size() - 1:
 		v.add_child(UIKit.label("This is already the mightiest fortress in the land.", 18, UIKit.WOOD))
-	else:
-		var nx: Dictionary = Data.CASTLES[p["castle"] + 1]
-		v.add_child(UIKit.label("Build a %s" % nx["name"], 24, UIKit.ACCENT))
-		v.add_child(UIKit.label("Needs %d gold, %d wood, %d stone, %d iron" % [nx["gold"], nx["wood"], nx["stone"], nx["iron"]], 18))
-		v.add_child(UIKit.label("You have %d gold; here %d wood, %d stone, %d iron" % [_me()["gold"], p["wood"], p["stone"], p["iron"]], 16, UIKit.WOOD))
-		v.add_child(UIKit.label("Defenders fight x%.2f harder; taxes +%d%%" % [nx["def"], int((nx["tax"] - 1) * 100)], 16, UIKit.WOOD))
-		var b := UIKit.button("Build", func():
-			if Game.build(p):
-				Sound.play("build")
-			done.call(), 200)
-		b.disabled = not Game.can_build(p)
-		v.add_child(b)
+		v.add_child(HelpBook.button(modal_layer, "build"))
+		return
+	var nx: Dictionary = Data.CASTLES[p["castle"] + 1]
+	v.add_child(UIKit.label("Build a %s" % nx["name"], 24, UIKit.ACCENT))
+	v.add_child(_wrap_to(UIKit.label("Its soldiers defend x%.2f harder, its taxes rise %d%% and it has room for %s more people." % [nx["def"], int(round((nx["tax"] - 1.0) * 100)), UIKit.num(60 * Data.SCALE)], 16, UIKit.WOOD), wrap_w))
+	# What it costs, and what you have: gold from the treasury, materials from this land's stores.
+	var grid := GridContainer.new()
+	grid.columns = 3
+	v.add_child(grid)
+	var missing := []
+	for r in ["gold", "wood", "stone", "iron"]:
+		var need: int = nx[r]
+		if need <= 0:
+			continue
+		var have: int = _me()["gold"] if r == "gold" else p[r]
+		var ok := have >= need
+		grid.add_child(UIKit.label(("✓ " if ok else "✗ ") + r.capitalize(), 17, UIKit.INK if ok else UIKit.ACCENT))
+		grid.add_child(UIKit.label("needs %s" % UIKit.num(need), 17))
+		grid.add_child(UIKit.label("you have %s%s" % [UIKit.num(have), "" if r == "gold" else " here"], 17, UIKit.WOOD))
+		if not ok:
+			missing.append([r, need - have])
+	for mm in missing:
+		v.add_child(_wrap_to(UIKit.label("• %s more %s: %s." % [UIKit.num(mm[1]), mm[0], _where_from(mm[0], p)], 15, UIKit.WOOD), wrap_w))
+	var row := HBoxContainer.new()
+	v.add_child(row)
+	var b := UIKit.button("Build", func():
+		if Game.build(p):
+			Sound.play("build")
+		done.call(), 200)
+	b.disabled = not Game.can_build(p)
+	row.add_child(b)
+	row.add_child(HelpBook.button(modal_layer, "build"))
+
+
+## Plain words on where more of a resource comes from, for the land `p`.
+func _where_from(r: String, p: Dictionary) -> String:
+	if r == "gold":
+		return "your lands pay %s in taxes each season, and Sell turns spare goods into gold" % UIKit.num(HelpBook.taxes_per_season(Game.current))
+	var makes := int(Data.TERRAIN[p["terrain"]][r] * p["pop"] / 100.0)
+	var src: String = {"wood": "forests", "stone": "hills and mountains", "iron": "mountains and hills"}[r]
+	var land: String = Data.TERRAIN[p["terrain"]]["name"].to_lower()
+	if makes <= 0:
+		return "this %s land makes none. %s make it, so castles that need it go up there" % [land, src.capitalize()]
+	var turns := ceili(float(maxi(0, Data.CASTLES[p["castle"] + 1][r] - p[r])) / makes)
+	if turns <= 6:
+		return "this land makes about %s a season, so about %d %s" % [UIKit.num(makes), turns, "season" if turns == 1 else "seasons"]
+	return "this %s land makes only about %s a season. %s make far more" % [land, UIKit.num(makes), src.capitalize()]
+
+
+func _wrap_to(l: Label, w: float) -> Label:
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = minf(w, get_viewport_rect().size.x - 120.0)
+	return l
 
 
 func _show_move_dialog(target: int) -> void:
@@ -992,7 +1046,12 @@ func _show_realm() -> void:
 		if Game.showdown >= 0:
 			sd = "Final showdown: every lord has banded together against %s." % Game.owner_name(Game.showdown)
 		v.add_child(_note(sd + " Taking a lord's capital plunders a third of their gold and shakes their realm for %d turns." % Game.SHAKEN_TURNS, 15, UIKit.WOOD, 580))
-	v.add_child(UIKit.button("Close", func(): _close(m[0])))
+	v.add_child(_wrap_to(UIKit.label("Your lands pay about %s gold in taxes each season. More people, castles and lands mean more gold." % UIKit.num(HelpBook.taxes_per_season(Game.current)), 16, UIKit.INK), 600))
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(row)
+	row.add_child(UIKit.button("How it works", func(): HelpBook.open(modal_layer, "gold"), 0, 52))
+	row.add_child(UIKit.button("Close", func(): _close(m[0]), 160, 52))
 
 
 func _show_menu() -> void:
@@ -1006,6 +1065,13 @@ func _show_menu() -> void:
 			selected = -1
 			_begin_human_turn(true)))
 	v.add_child(UIKit.button("Settings", func(): SettingsMenu.open(modal_layer)))
+	v.add_child(UIKit.button("How to Play", func():
+		_close(m[0])
+		HelpBook.open(modal_layer, "lands")))
+	v.add_child(UIKit.button("Show My Lands", func():
+		_close(m[0])
+		close_guide()
+		play_intro()))
 	v.add_child(UIKit.button("Show Tutorial", func():
 		_close(m[0])
 		close_guide()
@@ -1120,7 +1186,27 @@ func _begin_human_turn(first: bool) -> void:
 	if Game.winner != -1:
 		_check_game_over()
 		return
+	# A new lord's first turn: show them their castle and lands before anything else.
+	if IntroReveal.wanted(_me()):
+		close_guide()
+		play_intro(func(): _open_turn(first))
+		return
 	map_view.focus_on(_me()["capital"])
+	_open_turn(first)
+
+
+## Shows the start-of-game fly-over to the current lord's castle; then runs `then`.
+func play_intro(then := Callable()) -> void:
+	_deselect()
+	var intro := IntroReveal.new()
+	intro.gs = self
+	if then.is_valid():
+		intro.finished.connect(then)
+	modal_layer.add_child(intro)
+
+
+## The rest of the start of a turn: the guide, events and the news.
+func _open_turn(first: bool) -> void:
 	if Settings.guided_turns:
 		open_guide(0)  # dialogs (news, events) sit on top until dismissed
 	else:

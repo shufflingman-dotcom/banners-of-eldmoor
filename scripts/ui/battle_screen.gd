@@ -46,12 +46,7 @@ func _ready() -> void:
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if _narrow:
-		var sb: StyleBoxFlat = get_theme_stylebox("panel", "PanelContainer").duplicate()
-		sb.content_margin_left = 8
-		sb.content_margin_right = 8
-		sb.content_margin_top = 6
-		sb.content_margin_bottom = 6
-		panel.add_theme_stylebox_override("panel", sb)
+		panel.add_theme_stylebox_override("panel", UIKit.paint_panel(14, 12))
 	scroll.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4 if _narrow else 6)

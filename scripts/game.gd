@@ -112,6 +112,7 @@ func new_game(config: Array, diff: int, opts := {}) -> void:
 		lords.append({
 			"id": i, "name": c["name"], "house": c["house"], "faction": c["faction"],
 			"ai": c["ai"], "color": c["color"], "alive": true, "gold": int(c.get("gold", 200)) * Data.SCALE, "capital": -1, "income": float(c.get("income", 1.0)),
+			"intro_seen": bool(c["ai"]),  # humans get the "here is your castle" fly-over first (IntroReveal)
 		})
 		if c.get("legacy_ai", false):
 			lords[i]["legacy_ai"] = true  # balance testing only
