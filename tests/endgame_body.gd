@@ -160,6 +160,14 @@ func _run() -> void:
 	gs._over_shown = false
 	Game.winner = 2
 	gs._check_game_over()
+	await process_frame
+	# A beaten player sees the defeat film first (the map stays hidden under it).
+	for c in gs.modal_layer.get_children():
+		if c is Cutscene:
+			await process_frame
+			await process_frame
+			_check("map hidden under the defeat film", not gs.map_view.visible)
+			c._finish()
 	await create_timer(0.6).timeout
 	var es2 = gs.modal_layer.get_children().filter(func(c): return c is EndScreen)
 	_check("defeat screen shown", es2.size() == 1 and es2[0].find_child("Title", true, false).text == "Defeat")
