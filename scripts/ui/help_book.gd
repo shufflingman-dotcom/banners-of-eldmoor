@@ -31,7 +31,8 @@ static func _race() -> Dictionary:
 	return Data.faction(me["faction"]) if not me.is_empty() else {}
 
 
-## Gold your lands pay in taxes each season right now (as Game._start_turn_economy).
+## Gold your lands pay in taxes each season right now (as Game._start_turn_economy,
+## without the autumn fair).
 static func taxes_per_season(lord_id: int) -> int:
 	if lord_id < 0 or lord_id >= Game.lords.size():
 		return 0
@@ -72,6 +73,7 @@ static func _gold() -> Array:
 	for r in Data.RESOURCES:
 		prices.append("%s %d" % [r, Data.SELL_PRICE[r]])
 	out.append("• Selling. Press Sell on a land's card to turn spare goods into gold: %s gold each." % ", ".join(prices))
+	out.append("• Autumn fair. Each autumn the harvest markets bring in an extra %d%% of that season's taxes." % int(round(Data.HARVEST_GOLD * 100)))
 	out.append("• Conquest. Every land you take pays taxes from the next season.")
 	out.append("• Luck. Random events now and then bring (or cost) gold.")
 	var me := _me()

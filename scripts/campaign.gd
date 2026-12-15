@@ -66,7 +66,10 @@ static func start(i: int) -> void:
 	for k in keys:
 		var saved: Dictionary = prog["heroes"].get(k, {})
 		if si < spots.size():
-			Heroes.spawn(k, 0, spots[si], int(saved.get("level", 1)), int(saved.get("xp", 0)))
+			var hi := Heroes.spawn(k, 0, spots[si], int(saved.get("level", 1)), int(saved.get("xp", 0)))
+			if hi >= 0 and saved.has("skills"):
+				Game.heroes[hi]["skills"] = saved["skills"].duplicate()
+				Game.heroes[hi]["picks"] = []
 			si += 1
 	for j in ch["rivals"].size():
 		var r: Dictionary = ch["rivals"][j]
@@ -132,7 +135,7 @@ static func complete() -> void:
 		prog["finished"] = true
 	for idx in Heroes.of_lord(0):
 		var h: Dictionary = Game.heroes[idx]
-		prog["heroes"][h["key"]] = {"level": h["level"], "xp": h["xp"]}
+		prog["heroes"][h["key"]] = {"level": h["level"], "xp": h["xp"], "skills": h.get("skills", []) + h.get("picks", []).map(func(pk): return pk[0])}
 		if h["key"] != ch["player"]["hero"] and not h["key"] in prog["companions"]:
 			prog["companions"].append(h["key"])
 	if ch.has("reward_hero") and not ch["reward_hero"] in prog["companions"]:
