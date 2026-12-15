@@ -7,7 +7,7 @@ var view: MapView
 
 
 func _ready() -> void:
-	z_index = 2
+	z_index = 10  # above the map labels (levels 3-8, see MapOverlay)
 
 
 func _process(_d: float) -> void:

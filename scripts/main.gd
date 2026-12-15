@@ -33,6 +33,10 @@ func _ready() -> void:
 	touch.main = self
 	add_child(touch)
 	show_title()
+	if OS.has_feature("web"):
+		JavaScriptBridge.pwa_update_available.connect(_on_pwa_update)
+		if JavaScriptBridge.pwa_needs_update():
+			_on_pwa_update()
 	if Bench.wanted():
 		var b := Bench.new()
 		b.main = self
@@ -66,6 +70,50 @@ func show_title() -> void:
 	var t := TitleScreen.new()
 	t.main = self
 	ui_root.add_child(t)
+	_check_for_update()
+
+
+# ------------------------------------------------------------ web app updates
+# The web build is a PWA: its service worker serves the cached game, so a phone's
+# home-screen app kept the old build until it was killed and opened twice. Now the
+# game asks for a newer build whenever the title screen shows or the app comes back
+# to the front, and once one is downloaded it switches to it on the title screen
+# (never mid-game, so nothing is lost).
+
+var _update_ready := false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_check_for_update()
+
+
+func _check_for_update() -> void:
+	if not OS.has_feature("web"):
+		return
+	if _update_ready:
+		_apply_update()
+		return
+	JavaScriptBridge.eval("navigator.serviceWorker && navigator.serviceWorker.getRegistration().then(function(r){ if (r) r.update(); }).catch(function(){});")
+
+
+func _on_pwa_update() -> void:
+	_update_ready = true
+	_apply_update()
+
+
+## Reloads into the new build, but only while the title screen is up.
+func _apply_update() -> void:
+	var on_title := ui_root.get_children().any(func(c): return c is TitleScreen and not c.is_queued_for_deletion())
+	if not on_title:
+		return
+	var note := UIKit.label("Updating to the newest version…", 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	note.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	note.offset_top = -60
+	note.add_theme_color_override("font_outline_color", Color.BLACK)
+	note.add_theme_constant_override("outline_size", 6)
+	ui_root.add_child(note)
+	JavaScriptBridge.pwa_update()
 
 
 func show_setup() -> void:

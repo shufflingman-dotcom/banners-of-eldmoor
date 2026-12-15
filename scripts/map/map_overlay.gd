@@ -25,7 +25,10 @@ var _seen_at := Vector2.ZERO
 func _ready() -> void:
 	_lanes = Lanes.new()
 	add_child(_lanes)
+	# Drawing levels: the map and fields 0, village sprites 1 (DetailLayer.SPRITE_Z), castles and
+	# banners 2, name tabs/outlines/letters 3-5, troop counts 6-8, heroes 10 (HeroOverlay).
 	var marker_layer := Node2D.new()
+	marker_layer.z_index = 2
 	add_child(marker_layer)
 	var label_layer := Node2D.new()
 	add_child(label_layer)
@@ -38,6 +41,7 @@ func _ready() -> void:
 		cl.boxed = true
 		cl.tab_h = 1.9
 		cl.min_w = 2.4
+		cl.base_z = 6  # troop counts draw as their own batches above the names
 		label_layer.add_child(cl)
 		_counts.append(cl)
 		var nl := MapLabel.new()
@@ -204,6 +208,7 @@ class MapLabel extends Node2D:
 	const TAB_DIR := "res://assets/ui/map/label_%s.png"
 	## The painted tab's swallowtail ends, as a share of its height (55 of 88 px).
 	const CAP := 0.625
+	## Transparent rows between tabs on the shared picture (keeps the small mipmaps apart).
 	static var _tabs := {}
 	static var _font: Font
 	var text := ""
@@ -218,14 +223,26 @@ class MapLabel extends Node2D:
 	var _fs := 0
 
 	## A race's name tab (neutral for "" or a race without one). Null if the art is missing.
+	## All tabs are cut from one shared picture, so a screenful of them is one draw call.
 	static func tab_for(fid: String) -> Texture2D:
+		if _tabs.is_empty():
+			_build_tabs()
 		var key := fid if fid != "" else "neutral"
-		if not _tabs.has(key):
-			var path := TAB_DIR % key
-			_tabs[key] = load(path) if ResourceLoader.exists(path) else null
-			if _tabs[key] == null and key != "neutral":
-				_tabs[key] = tab_for("")
-		return _tabs[key]
+		if _tabs.has(key):
+			return _tabs[key]
+		return _tabs.get("neutral")
+
+	static func _build_tabs() -> void:
+		# Baked onto one page by tools/art/build_sprite_atlas.py. Never built here at run time:
+		# reading a picture back from the graphics card fails on iPhone.
+		for key in ["neutral"] + Array(Data.FACTION_ORDER):
+			var t := MapArt.packed("labels", "label_" + key)
+			if t == null and ResourceLoader.exists(TAB_DIR % key):
+				t = load(TAB_DIR % key)
+			if t != null:
+				_tabs[key] = t
+		if _tabs.is_empty():
+			_tabs["neutral"] = null
 
 	static func font() -> Font:
 		if _font == null:
@@ -253,12 +270,32 @@ class MapLabel extends Node2D:
 		var h := fs * tab_h
 		return Vector2(maxf(sz.x + 2.0 * h * CAP * 0.8, h * min_w), h)
 
+	## The letters are drawn by two child nodes a level or two above the label (outline, then
+	## fill), so all the tabs on screen go first in one batch, then all outlines, then all
+	## letters, instead of switching pictures three times per label.
+	var _outline: LabelInk
+	var _fill: LabelInk
+	## Drawing level of the tab; the outline and letters are one and two above it.
+	var base_z := 3
+
+	func _ready() -> void:
+		z_index = base_z
+		_outline = LabelInk.new()
+		_outline.outline = true
+		_outline.z_index = 1
+		add_child(_outline)
+		_fill = LabelInk.new()
+		_fill.z_index = 2
+		add_child(_fill)
+
 	func _draw() -> void:
+		if _outline:
+			_outline.queue_redraw()
+			_fill.queue_redraw()
 		if _fs <= 0 or text == "":
 			return
 		var f := font()
 		var sz := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs)
-		# Baseline that puts the letters in the middle.
 		var tp := Vector2(-sz.x / 2, (f.get_ascent(_fs) - f.get_descent(_fs)) * 0.5)
 		if tab:
 			var box := _box(_fs)
@@ -270,15 +307,37 @@ class MapLabel extends Node2D:
 			draw_texture_rect_region(tab, Rect2(o, Vector2(cap, box.y)), Rect2(0, 0, ct, th))
 			draw_texture_rect_region(tab, Rect2(o + Vector2(cap, 0), Vector2(box.x - 2.0 * cap, box.y)), Rect2(ct, 0, tw - 2.0 * ct, th))
 			draw_texture_rect_region(tab, Rect2(o + Vector2(box.x - cap, 0), Vector2(cap, box.y)), Rect2(tw - ct, 0, ct, th))
-			var ink := Color(1.0, 0.965, 0.867) if colour.v > 0.85 else colour
-			draw_string_outline(f, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs, maxi(2, _fs / 7), Color(0.1, 0.06, 0.03, 0.9))
-			draw_string(f, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs, ink)
-			return
-		if boxed:
+		elif boxed:
 			draw_rect(Rect2(tp + Vector2(-5, -sz.y + 4), sz + Vector2(10, 2)), Color(0.1, 0.07, 0.05, 0.72))
+
+	## Outline (outline = true) or fill of the letters, drawn on `ci`.
+	func draw_text_on(ci: CanvasItem, outline: bool) -> void:
+		if _fs <= 0 or text == "":
+			return
+		var f := font()
+		var sz := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs)
+		# Baseline that puts the letters in the middle.
+		var tp := Vector2(-sz.x / 2, (f.get_ascent(_fs) - f.get_descent(_fs)) * 0.5)
+		if tab:
+			var ink := Color(1.0, 0.965, 0.867) if colour.v > 0.85 else colour
+			if outline:
+				ci.draw_string_outline(f, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs, maxi(2, _fs / 7), Color(0.1, 0.06, 0.03, 0.9))
+			else:
+				ci.draw_string(f, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs, ink)
+			return
+		if outline:
+			if not boxed:
+				ci.draw_string_outline(f, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs, maxi(3, _fs / 5), Color(0, 0, 0, 0.7))
 		else:
-			draw_string_outline(f, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs, maxi(3, _fs / 5), Color(0, 0, 0, 0.7))
-		draw_string(f, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs, colour)
+			ci.draw_string(f, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, _fs, colour)
+
+
+## The letters of a MapLabel (its outline or its fill), drawn a level above the tabs.
+class LabelInk extends Node2D:
+	var outline := false
+
+	func _draw() -> void:
+		(get_parent() as MapLabel).draw_text_on(self, outline)
 
 
 # ------------------------------------------------------------ pennants and banners

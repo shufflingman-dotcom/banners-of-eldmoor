@@ -1,7 +1,7 @@
 """Bakes Ollie's painted world-map art into game assets.
 
   art_src/map/world/tiles/world_r<row>_c<col>.png   8 painted sections, 2048 x 2560 each
-      -> assets/map/terrain_hd.jpg                  whole map, 4096 x 2560 (2 px per map unit),
+      -> assets/map/terrain_hd.jpg                  whole map, 4096 x 2048 (2 px per unit across, 1.6 down; powers of two for iPhone),
                                                     always loaded, used when zoomed out
       -> assets/map/hd/hd_r<1-4>_c<1-8>.jpg         full size, cut in 32 pieces of 1024 x 1280
                                                     (4 px per map unit). HiResLayer loads only the
@@ -35,7 +35,7 @@ def world():
     for r in range(TILE_ROWS):
         for c in range(TILE_COLS):
             full.paste(tiles[r][c], (c * tw, r * th))
-    full.resize((4096, 2560), Image.LANCZOS).save(os.path.join(OUT, "map/terrain_hd.jpg"), quality=92, optimize=True)
+    full.resize((4096, 2048), Image.LANCZOS).save(os.path.join(OUT, "map/terrain_hd.jpg"), quality=92, optimize=True)
     hd = os.path.join(OUT, "map/hd")
     os.makedirs(hd, exist_ok=True)
     pw, ph = tw // SPLIT, th // SPLIT
