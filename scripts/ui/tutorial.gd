@@ -31,7 +31,7 @@ var steps := [
 	{"title": "Raise an army", "check": "hired",
 		"text": "Press Hire and recruit some troops. Spears beat cavalry, cavalry rides down archers, and archers shoot before the melee."},
 	{"title": "March to war", "check": "marched",
-		"text": "Press March, then tap a glowing neighbour. Grey lands belong to free folk with only a few militia, so they are easy first conquests."},
+		"text": "Tap a land next to yours and press Attack (or press March, then tap a glowing neighbour). Grey lands belong to free folk with only a few militia, so they are easy first conquests."},
 	{"title": "Feed your realm", "check": "",
 		"text": "Every soldier eats. Harvests are rich in autumn and poor in winter, and an empty granary makes troops desert. Sell only what you can spare."},
 	{"title": "End your turn", "check": "turn_ended",
