@@ -33,7 +33,7 @@ const FACTIONS := {
 		"blurb": "Balanced soldiers and the best stone castles.",
 		"emblem": "cross",
 		"castle_bonus": 0.25, "ranged_bonus": 0.0, "melee_bonus": 0.0, "forest_bonus": 0.0, "hill_bonus": 0.0,
-		"growth": 1.1, "tax": 1.1,
+		"growth": 1.15, "tax": 1.25,
 		"units": [
 			{"id": "swordsmen", "name": "Swordsmen", "role": "melee", "atk": 3.0, "def": 3.0, "rng": 0.0, "hp": 2.3, "gold": 4, "iron": 0, "food": 1.0},
 			{"id": "archers", "name": "Archers", "role": "ranged", "atk": 1.0, "def": 1.0, "rng": 3.0, "hp": 1.5, "gold": 3, "iron": 0, "food": 1.0},

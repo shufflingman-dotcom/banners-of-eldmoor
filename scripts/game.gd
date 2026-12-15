@@ -5,9 +5,34 @@ signal state_changed
 signal message(text: String)
 signal battle_concluded(b: Battle)
 signal castle_built(p: Dictionary)
+## Something big happened that a human lord should be told about with a full card
+## (a showdown begins or ends, a capital falls). See take_announcements().
+signal announced
+
 
 const SAVE_PATH := "user://savegame.json"
-const WIN_SHARE := 0.66
+const WIN_SHARE := 0.66  # the normal game's win line (kept for old callers)
+
+## How a normal game is won, chosen at setup: the share of all lands to rule.
+## "conquest" is won only by destroying every rival lord.
+const VICTORY_MODES := ["quick", "normal", "conquest"]
+const VICTORY_SHARE := {"quick": 0.5, "normal": 0.66, "conquest": 1.0}
+const VICTORY_NAMES := {"quick": "Quick Game", "normal": "Normal Game", "conquest": "Total Conquest"}
+const VICTORY_INFO := {
+	"quick": "Rule half of Eldmoor to win.",
+	"normal": "Rule two thirds of Eldmoor to win.",
+	"conquest": "Destroy every rival lord to win.",
+}
+## The final showdown: once a lord holds this share of the map, every other lord bands
+## together against them. It ends if they fall SHOWDOWN_SLACK lands below the line.
+const SHOWDOWN_SHARE := {"quick": 0.43, "normal": 0.57, "conquest": 0.66}
+const SHOWDOWN_SLACK := 6
+## Capitals that matter: taking a lord's capital shakes the rest of their realm.
+## For SHAKEN_TURNS of that lord's turns their defenders fight at SHAKEN_DEF strength,
+## and the captor carries off PLUNDER_SHARE of their treasury.
+const SHAKEN_TURNS := 2
+const SHAKEN_DEF := 0.75
+const PLUNDER_SHARE := 0.33
 
 var map_size := Vector2(2048, 1280)
 var provinces: Array = []  # Array of Dictionary
@@ -23,6 +48,11 @@ var chronicle: Array[String] = []  # events since the last human turn
 var heroes: Array = []  # see heroes.gd
 var pending_events: Array = []  # random events waiting for a human lord (see events.gd)
 var campaign: Dictionary = {}  # set while a story chapter is played (see campaign.gd)
+var victory := "normal"  # one of VICTORY_MODES
+var showdown := -1  # the lord everyone else has banded against, or -1
+var showdowns_seen := 0  # how many showdowns this game has had (for tests)
+## Cards waiting for a human lord: [{kind: "showdown"/"showdown_over"/"capital", ...}]
+var announcements: Array = []
 
 # Rival turns on the map: while record_ai_turns is on, each AI lord's marches and attacks
 # are noted with the map as it looked before and after, so the game screen can play them
@@ -68,6 +98,12 @@ func new_game(config: Array, diff: int, opts := {}) -> void:
 	heroes.clear()
 	pending_events.clear()
 	campaign = {}
+	victory = opts.get("victory", "normal")
+	if not victory in VICTORY_MODES:
+		victory = "normal"
+	showdown = -1
+	showdowns_seen = 0
+	announcements.clear()
 	season = 0
 	year = 1
 	winner = -1
@@ -167,6 +203,54 @@ func is_ai(lord_id: int) -> bool:
 
 func lord_provinces(lord_id: int) -> Array:
 	return provinces.filter(func(p): return p["owner"] == lord_id)
+
+
+## Lands needed to win the normal game in the chosen victory mode.
+func win_target() -> int:
+	return int(provinces.size() * VICTORY_SHARE.get(victory, WIN_SHARE))
+
+
+## Lands at which the other lords band together against the leader.
+func showdown_at() -> int:
+	return int(provinces.size() * SHOWDOWN_SHARE.get(victory, 0.57))
+
+
+## True while the normal-game rules (victory modes, showdown, shaken realms) apply.
+func open_rules() -> bool:
+	return campaign.is_empty()
+
+
+## The strongest living lord other than `lord_id` (most land), or -1.
+func strongest_rival(lord_id: int) -> int:
+	var best := -1
+	var best_n := -1
+	for l in lords:
+		if l["id"] == lord_id or not l["alive"]:
+			continue
+		var n := province_count(l["id"])
+		if n > best_n:
+			best_n = n
+			best = l["id"]
+	return best
+
+
+## Turns of shaking left for a lord whose capital has fallen (0 = steady).
+func shaken(lord_id: int) -> int:
+	if lord_id < 0 or lord_id >= lords.size():
+		return 0
+	return int(lords[lord_id].get("shaken", 0))
+
+
+## Allies in the showdown: neither is the leader, so they don't fight each other.
+func allied(a: int, b: int) -> bool:
+	return showdown >= 0 and a >= 0 and b >= 0 and a != b and a != showdown and b != showdown
+
+
+## Hands over (and clears) the cards waiting for human lords.
+func take_announcements() -> Array:
+	var out := announcements.duplicate()
+	announcements.clear()
+	return out
 
 
 func province_count(lord_id: int) -> int:
@@ -307,6 +391,12 @@ func max_recruits(p: Dictionary) -> int:
 
 func _start_turn_economy(lord_id: int) -> void:
 	var lord: Dictionary = lords[lord_id]
+	if shaken(lord_id) > 0:
+		lord["shaken"] = shaken(lord_id) - 1
+		if lord["shaken"] == 0:
+			lord.erase("shaken")
+			if not lord["ai"]:
+				chronicle.append("Your realm has steadied after the fall of your old capital.")
 	var fac := Data.faction(lord["faction"])
 	var season_food: float = [0.9, 1.2, 1.5, 0.3][season]
 	var income := 0
@@ -495,6 +585,7 @@ func conclude_battle(b: Battle) -> void:
 	if att_won:
 		_stat_add(b.attacker_lord, "lands_taken", 1)
 		_stat_add(b.defender_lord, "lands_lost", 1)
+	var took_capital: bool = att_won and lost_lord >= 0 and lords[lost_lord]["capital"] == dst["id"]
 	if b.winner == "attacker":
 		dst["owner"] = b.attacker_lord
 		dst["army"] = b.att.duplicate()
@@ -507,6 +598,8 @@ func conclude_battle(b: Battle) -> void:
 		_post(line, b)
 		if lost_lord >= 0:
 			_check_lord(lost_lord)
+			if took_capital and open_rules():
+				_capital_fell(b.attacker_lord, lost_lord, dst)
 	else:
 		dst["army"] = b.def.duplicate()
 		_clean_army(dst)
@@ -579,6 +672,24 @@ func _post(line: String, b: Battle) -> void:
 	message.emit(line)
 
 
+## Capitals that matter: the captor plunders the treasury, and the rest of the realm is
+## shaken (defenders fight at SHAKEN_DEF strength) for SHAKEN_TURNS of its lord's turns.
+func _capital_fell(taker: int, loser: int, p: Dictionary) -> void:
+	var lord: Dictionary = lords[loser]
+	var loot := int(lord["gold"] * PLUNDER_SHARE)
+	lord["gold"] -= loot
+	lords[taker]["gold"] += loot
+	_stat_add(taker, "gold_earned", loot)
+	if not lord["alive"]:
+		return
+	lord["shaken"] = SHAKEN_TURNS
+	var line := "%s took %s, the capital of %s, and carried off %s gold. Their realm is shaken." % [owner_name(taker), p["name"], owner_name(loser), UIKit.num(loot)]
+	chronicle.append(line)
+	if not lords[taker]["ai"] or not lord["ai"]:
+		announcements.append({"kind": "capital", "taker": taker, "loser": loser, "prov": p["id"], "loot": loot, "seat": lord["capital"]})
+		announced.emit()
+
+
 func _check_lord(lord_id: int) -> void:
 	var lord: Dictionary = lords[lord_id]
 	var owned := lord_provinces(lord_id)
@@ -606,13 +717,47 @@ func _check_victory() -> void:
 	if alive.size() == 1:
 		winner = alive[0]["id"]
 		return
-	for l in alive:
-		if province_count(l["id"]) >= int(provinces.size() * WIN_SHARE):
-			winner = l["id"]
-			return
+	if victory != "conquest":
+		for l in alive:
+			if province_count(l["id"]) >= win_target():
+				winner = l["id"]
+				return
+	_update_showdown()
 	var had_humans := lords.any(func(l): return not l["ai"])
 	if had_humans and lords.all(func(l): return l["ai"] or not l["alive"]):
 		winner = -2  # every human lord has fallen
+
+
+## The final showdown starts when a lord reaches showdown_at() lands and ends when they
+## fall well below it (or are destroyed). Only one leader at a time.
+func _update_showdown(quiet := false) -> void:
+	if not open_rules() or lords.size() < 3:
+		showdown = -1
+		return
+	var at := showdown_at()
+	if showdown >= 0:
+		var l: Dictionary = lords[showdown]
+		if l["alive"] and province_count(showdown) >= at - SHOWDOWN_SLACK:
+			return
+		var was := showdown
+		showdown = -1
+		if not quiet:
+			chronicle.append("The alliance against %s breaks apart. Every lord fights for their own crown again." % owner_name(was))
+			announcements.append({"kind": "showdown_over", "lord": was})
+			announced.emit()
+	var lead := -1
+	for l in lords:
+		if l["alive"] and province_count(l["id"]) >= at and (lead < 0 or province_count(l["id"]) > province_count(lead)):
+			lead = l["id"]
+	if lead < 0:
+		return
+	showdown = lead
+	if quiet:
+		return
+	showdowns_seen += 1
+	chronicle.append("%s nears victory! The other lords band together against them." % owner_name(lead))
+	announcements.append({"kind": "showdown", "lord": lead})
+	announced.emit()
 
 
 # ---------------------------------------------------------------- turns
@@ -694,7 +839,8 @@ func save_game() -> bool:
 		c["color"] = l["color"].to_html()
 		ls.append(c)
 	var data := {"version": 2, "lords": ls, "provinces": dyn, "current": current, "season": season, "year": year, "difficulty": difficulty,
-		"heroes": heroes, "pending_events": pending_events, "campaign": campaign}
+		"heroes": heroes, "pending_events": pending_events, "campaign": campaign,
+		"victory": victory, "showdown": showdown}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
 		return false
@@ -760,6 +906,18 @@ func load_game() -> bool:
 	campaign = d.get("campaign", {})
 	for k in campaign:
 		campaign[k] = int(campaign[k])
+	# Saves from before victory modes are normal games.
+	victory = str(d.get("victory", "normal"))
+	if not victory in VICTORY_MODES:
+		victory = "normal"
+	showdown = int(d.get("showdown", -1))
+	announcements.clear()
+	for l in lords:
+		if l.has("shaken"):
+			l["shaken"] = int(l["shaken"])
+	if showdown < 0 or showdown >= lords.size():
+		showdown = -1
+		_update_showdown(true)  # old saves: pick up a leader already over the line, quietly
 	winner = -1
 	chronicle.clear()
 	in_game = true

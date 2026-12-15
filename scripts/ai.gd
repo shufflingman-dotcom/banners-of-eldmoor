@@ -12,15 +12,24 @@ class_name AI
 ##
 ## Difficulty changes how sure it must be before attacking and its income
 ## (Data.AI_GOLD_BONUS). Easy lords also skip the war-game and guess.
+##
+## War fever: a lord whose realm has stopped growing (or who sits on a fat treasury)
+## grows bolder: it needs worse odds to attack, keeps fewer men at home and raises
+## troops in every province, so long games don't freeze into a stalemate.
+## In the final showdown (Game.showdown) everyone else turns on the leader and the
+## allies leave each other alone while they share a border with the leader.
 
 const WIN_CHANCE := [0.85, 0.65, 0.55]  # needed odds before attacking, by difficulty
 const SIM_TRIALS := 3
+const FEVER_AFTER := 4  # seasons without new land before war fever starts
+const FEVER_FULL := 12  # further seasons until it is at full strength
 
 
 static func take_turn(lord_id: int) -> void:
 	var owned := Game.lord_provinces(lord_id)
 	if owned.is_empty():
 		return
+	_note_growth(lord_id, owned.size())
 	_sell_surplus(lord_id, owned)
 	_build(lord_id, owned)
 	_recruit(lord_id, owned)
@@ -35,6 +44,49 @@ static func take_turn(lord_id: int) -> void:
 
 
 # ------------------------------------------------------------ helpers
+
+## Counts the lord's seasons without new land (kept in the save as "ai_still").
+static func _note_growth(lord_id: int, lands: int) -> void:
+	var lord: Dictionary = Game.lords[lord_id]
+	var last := int(lord.get("ai_last", 0))
+	lord["ai_still"] = 0 if lands > last else int(lord.get("ai_still", 0)) + 1
+	lord["ai_last"] = lands
+
+
+## 0 (calm) to 1 (desperate to break the deadlock).
+static func fever(lord_id: int) -> float:
+	var lord: Dictionary = Game.lords[lord_id]
+	var f := clampf((int(lord.get("ai_still", 0)) - FEVER_AFTER) / float(FEVER_FULL), 0.0, 1.0)
+	# A hoard of gold is no use in the vaults.
+	f = maxf(f, clampf((lord["gold"] - 1500.0 * Data.SCALE) / (6000.0 * Data.SCALE), 0.0, 0.7))
+	return f
+
+
+## Odds this lord needs before attacking lord `foe`'s land.
+static func _need_odds(lord_id: int, foe: int) -> float:
+	var need: float = WIN_CHANCE[Game.difficulty] + _winter_caution() - 0.2 * fever(lord_id)
+	if foe >= 0 and foe == Game.showdown and lord_id != foe:
+		need -= 0.1  # the whole realm is at stake
+	return maxf(need, 0.4)
+
+
+## True if this lord leaves `q` alone: an ally in the showdown, while there is a
+## border with the leader to fight on instead.
+static func _spares(lord_id: int, q: Dictionary) -> bool:
+	if not Game.allied(lord_id, q["owner"]):
+		return false
+	return _borders(lord_id, Game.showdown)
+
+
+static func _borders(lord_id: int, other: int) -> bool:
+	for p in Game.provinces:
+		if p["owner"] != lord_id:
+			continue
+		for n in p["neighbors"]:
+			if Game.provinces[n]["owner"] == other:
+				return true
+	return false
+
 
 static func _is_frontier(p: Dictionary) -> bool:
 	for n in p["neighbors"]:
@@ -61,7 +113,10 @@ static func _defence_mult(q: Dictionary) -> float:
 	var cb := 0.0
 	if q["owner"] >= 0 and q["castle"] > 0:
 		cb = Data.faction(Game.lords[q["owner"]]["faction"])["castle_bonus"]
-	return (Data.CASTLES[q["castle"]]["def"] + cb) * (1.0 + Data.TERRAIN[q["terrain"]]["def"])
+	var m: float = (Data.CASTLES[q["castle"]]["def"] + cb) * (1.0 + Data.TERRAIN[q["terrain"]]["def"])
+	if q["owner"] >= 0 and Game.shaken(q["owner"]) > 0:
+		m *= Game.SHAKEN_DEF
+	return m
 
 
 static func _defenders(q: Dictionary) -> Dictionary:
@@ -202,6 +257,11 @@ static func _recruit(lord_id: int, owned: Array) -> void:
 	frontier.sort_custom(func(a, b): return need[a["id"]] > need[b["id"]])
 	var rich: bool = lord["gold"] > 600 * Data.SCALE
 	var targets := frontier if rich else frontier.slice(0, 5)
+	if rich and fever(lord_id) > 0.0:
+		# Raise men in the heartland too; _reinforce marches them to the front.
+		var inner := owned.filter(func(x): return not x in frontier)
+		inner.sort_custom(func(a, b): return a["pop"] > b["pop"])
+		targets = targets + inner
 	# Keep a reserve for walls.
 	var reserve := int(lord["gold"] * 0.12)
 	for idx in targets.size():
@@ -267,6 +327,10 @@ static func _target_value(lord_id: int, q: Dictionary) -> float:
 			v += 120.0
 		if not foe["ai"]:
 			v += 15.0 * Game.difficulty
+		if q["owner"] == Game.showdown and lord_id != Game.showdown:
+			v += 200.0  # stop them before they win
+		if Game.shaken(q["owner"]) > 0:
+			v += 60.0  # strike while their realm reels
 	return v
 
 
@@ -276,7 +340,7 @@ static func _troops_to_send(p: Dictionary) -> Dictionary:
 	var home := Battle.strength(p["army"])
 	if home > 0:
 		var want := _wanted_garrison(p) / _defence_mult(p)
-		keep_frac = clampf(want / home, 0.0, 0.6)
+		keep_frac = clampf(want / home, 0.0, 0.6 - 0.3 * fever(p["owner"]))
 	var troops := {}
 	for k in p["army"]:
 		var send := int(p["army"][k] * (1.0 - keep_frac))
@@ -286,7 +350,6 @@ static func _troops_to_send(p: Dictionary) -> Dictionary:
 
 
 static func _attack(lord_id: int) -> void:
-	var need_odds: float = WIN_CHANCE[Game.difficulty] + _winter_caution()
 	var owned := Game.lord_provinces(lord_id)
 	owned.sort_custom(func(a, b): return Battle.strength(a["army"]) > Battle.strength(b["army"]))
 	for p in owned:
@@ -300,8 +363,9 @@ static func _attack(lord_id: int) -> void:
 		var best_score := -INF
 		for n in p["neighbors"]:
 			var q: Dictionary = Game.provinces[n]
-			if q["owner"] == lord_id:
+			if q["owner"] == lord_id or _spares(lord_id, q):
 				continue
+			var need_odds := _need_odds(lord_id, q["owner"])
 			var d := Battle.strength(_defenders(q)) * _defence_mult(q)
 			# Cheap filter before the war-game.
 			if my < d * 0.7:
@@ -330,14 +394,14 @@ static func _attack(lord_id: int) -> void:
 ## Several border armies strike the same strong target one after another,
 ## each wave wearing the defenders down. Breaks stalemates against big garrisons.
 static func _combined_assaults(lord_id: int) -> void:
-	var need_odds: float = WIN_CHANCE[Game.difficulty] + _winter_caution()
 	var seen := {}
 	for p in Game.lord_provinces(lord_id):
 		for n in p["neighbors"]:
 			var q: Dictionary = Game.provinces[n]
-			if q["owner"] == lord_id or seen.has(n):
+			if q["owner"] == lord_id or seen.has(n) or _spares(lord_id, q):
 				continue
 			seen[n] = true
+			var need_odds := _need_odds(lord_id, q["owner"])
 			var waves := []
 			var total := 0.0
 			for m in q["neighbors"]:
