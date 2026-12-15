@@ -7,7 +7,10 @@ const CONTROL_NAMES := ["Human", "Computer", "Off"]
 var main
 var slots: Array = []  # Array of Dictionary with widget refs and values
 var difficulty := 1
+var victory := "normal"  # see Game.VICTORY_MODES
 var diff_btn: Button
+var victory_btn: Button
+var victory_lbl: Label
 var start_btn: Button
 var warn: Label
 
@@ -46,6 +49,16 @@ func _ready() -> void:
 		}
 		grid.add_child(_make_slot(s))
 		slots.append(s)
+	# How to win: quick (half the map), normal (two thirds) or total conquest.
+	var vrow := HBoxContainer.new()
+	vrow.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(vrow)
+	victory_btn = UIKit.button("", _cycle_victory, 280)
+	vrow.add_child(victory_btn)
+	victory_lbl = UIKit.label("", 17, UIKit.PARCHMENT)
+	victory_lbl.custom_minimum_size = Vector2(260, 0)
+	victory_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vrow.add_child(victory_lbl)
 	var bottom := HBoxContainer.new()
 	bottom.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(bottom)
@@ -115,6 +128,12 @@ func _cycle_diff() -> void:
 	_refresh()
 
 
+func _cycle_victory() -> void:
+	var i := Game.VICTORY_MODES.find(victory)
+	victory = Game.VICTORY_MODES[(i + 1) % Game.VICTORY_MODES.size()]
+	_refresh()
+
+
 func _refresh() -> void:
 	var active := 0
 	var humans := 0
@@ -130,6 +149,8 @@ func _refresh() -> void:
 		if s["control"] == 0:
 			humans += 1
 	diff_btn.text = "Difficulty: " + Data.DIFFICULTY[difficulty]
+	victory_btn.text = "Victory: " + Game.VICTORY_NAMES[victory]
+	victory_lbl.text = Game.VICTORY_INFO[victory]
 	start_btn.disabled = active < 2 or humans < 1
 	warn.text = "" if not start_btn.disabled else "You need at least two lords and one human player."
 
@@ -144,5 +165,5 @@ func _start() -> void:
 			"house": s["house"].strip_edges() if s["house"].strip_edges() != "" else "the Wilds",
 			"faction": s["faction"], "ai": s["control"] == 1, "color": s["color"],
 		})
-	Game.new_game(cfg, difficulty)
+	Game.new_game(cfg, difficulty, {"victory": victory})
 	main.start_game()

@@ -13,6 +13,7 @@ var mode_lbl: Label
 var modal_layer: Control
 var guide: TurnGuide
 var guide_btn: Button
+var victory_bar: VictoryBar
 
 var selected := -1
 var move_mode := false
@@ -44,6 +45,7 @@ func _ready() -> void:
 	_target_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_target_layer)
 	_build_mode_bar()
+	_build_victory_bar()
 	_build_zoom_buttons()
 	var hero_marks := HeroOverlay.new()
 	hero_marks.view = map_view
@@ -67,6 +69,8 @@ func _process(_d: float) -> void:
 		_refresh()
 	if not _target_btns.is_empty():
 		_place_target_buttons()
+	if victory_bar.visible:
+		_place_victory_bar()
 
 
 # ------------------------------------------------------------ map cover
@@ -227,6 +231,27 @@ func _build_mode_bar() -> void:
 	mode_bar.visible = false
 
 
+## The race-to-the-throne bar, centred over the map between the sidebar and the
+## Turn Guide button. Hidden in the campaign (the sidebar shows the chapter's goal).
+func _build_victory_bar() -> void:
+	victory_bar = VictoryBar.new()
+	victory_bar.pressed.connect(_show_realm)
+	add_child(victory_bar)
+
+
+func _place_victory_bar() -> void:
+	var left := 0.0
+	if sidebar.visible:
+		left = sidebar.position.x + sidebar.size.x * sidebar.scale.x
+	var right := size.x
+	if guide_btn.visible:
+		right = guide_btn.position.x
+	var room := right - left - 16.0
+	var w := clampf(room, victory_bar.custom_minimum_size.x, 460.0)
+	victory_bar.size = Vector2(w, victory_bar.custom_minimum_size.y)
+	victory_bar.position = Vector2(round(left + (right - left - w) * 0.5), 10).max(Vector2(4, 4))
+
+
 # ------------------------------------------------------------ refresh
 
 func _me() -> Dictionary:
@@ -242,6 +267,9 @@ func _refresh() -> void:
 	_build_target_buttons()
 	_fill_card()
 	guide_btn.visible = not guide.visible and not _replaying
+	victory_bar.visible = Game.open_rules() and not guide.visible and not _replaying and not move_mode
+	if victory_bar.visible:
+		victory_bar.refresh(Game.current)
 	sidebar.visible = not guide.visible  # covered anyway; keeps it out of touch hit-tests
 	if guide.visible:
 		guide.refresh()
@@ -279,6 +307,10 @@ func _fill_card() -> void:
 	card_box.add_child(UIKit.label("%s · %s people · %s" % [Data.TERRAIN[p["terrain"]]["name"], UIKit.num(p["pop"]), "No castle" if p["castle"] == 0 else Data.CASTLES[p["castle"]]["name"]], 16))
 	if mine:
 		card_box.add_child(UIKit.label("Food %d · Wood %d · Stone %d · Iron %d" % [p["food"], p["wood"], p["stone"], p["iron"]], 16))
+	if p["owner"] >= 0 and p["owner"] == Game.showdown:
+		card_box.add_child(_note("⚔ Near victory: every other lord has banded together against %s." % ("you" if p["owner"] == Game.current else Game.lords[p["owner"]]["name"]), 15, UIKit.ACCENT))
+	if Game.shaken(p["owner"]) > 0:
+		card_box.add_child(_note(_shaken_text(p["owner"]), 15, UIKit.ACCENT))
 	var hero := Heroes.at(p["id"])
 	if hero >= 0:
 		var hl := UIKit.label("★ " + Heroes.display_name(Game.heroes[hero]), 16, UIKit.ACCENT)
@@ -555,6 +587,19 @@ func _wrap(l: Label) -> Label:
 	return l
 
 
+## A wrapped note at a set width (labels that wrap need one inside dialogs).
+func _note(text: String, size: int, color: Color, width := 340) -> Label:
+	var l := _wrap(UIKit.label(text, size, color))
+	l.custom_minimum_size = Vector2(width, 0)
+	return l
+
+
+func _shaken_text(lord_id: int) -> String:
+	var n := Game.shaken(lord_id)
+	var who := "Your realm is" if lord_id == Game.current else "This realm is"
+	return "%s shaken by the fall of its capital: defenders fight at three-quarters strength for %d more %s." % [who, n, "turn" if n == 1 else "turns"]
+
+
 func _show_build() -> void:
 	var p: Dictionary = Game.provinces[selected]
 	var m := _modal("Fortify %s" % p["name"])
@@ -591,6 +636,8 @@ func _show_move_dialog(target: int) -> void:
 	if hostile:
 		var dm := Battle.total(dst["army"])
 		v.add_child(UIKit.label("Held by %s with about %d defenders%s." % [Game.owner_name(dst["owner"]), dm if dm > 0 else int(dst["pop"] / 8.0), "" if dst["castle"] == 0 else " behind a " + Data.CASTLES[dst["castle"]]["name"]], 16, UIKit.WOOD))
+		if Game.shaken(dst["owner"]) > 0:
+			v.add_child(_note(_shaken_text(dst["owner"]), 15, UIKit.ACCENT, 600))
 	var counters := {}
 	var hero_go := [0]
 	# The big button comes first, so nobody has to scroll to find it: every soldier
@@ -652,6 +699,8 @@ func _run_battle(b: Battle) -> void:
 		_dirty = true
 		Game.chronicle.clear()
 		_check_game_over()
+		if Game.winner == -1:
+			_show_announcements()
 		_resume_guide_march())
 
 
@@ -770,8 +819,19 @@ func _show_realm() -> void:
 		grid.add_child(UIKit.label(str(Game.lord_men(l["id"])), 18))
 		grid.add_child(UIKit.label(str(l["gold"]) if not l["ai"] or l["id"] == Game.current else "?", 18))
 	var free := Game.province_count(-1)
-	v.add_child(UIKit.label("%d provinces are still held by free folk. Rule %d of %d to claim the throne, or destroy every rival." % [free, int(Game.provinces.size() * Game.WIN_SHARE), Game.provinces.size()], 16, UIKit.WOOD))
-	v.get_child(v.get_child_count() - 1).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var goal := ""
+	if not Game.open_rules():
+		goal = "Goal: " + Campaign.objective_text()
+	elif Game.victory == "conquest":
+		goal = "%s: destroy every rival lord to claim the throne." % Game.VICTORY_NAMES[Game.victory]
+	else:
+		goal = "%s: rule %d of %d provinces to claim the throne, or destroy every rival." % [Game.VICTORY_NAMES[Game.victory], Game.win_target(), Game.provinces.size()]
+	v.add_child(_note("%d provinces are still held by free folk. %s" % [free, goal], 16, UIKit.WOOD, 580))
+	if Game.open_rules():
+		var sd := "When a lord holds %d provinces, every other lord bands together against them in a final showdown." % Game.showdown_at()
+		if Game.showdown >= 0:
+			sd = "Final showdown: every lord has banded together against %s." % Game.owner_name(Game.showdown)
+		v.add_child(_note(sd + " Taking a lord's capital plunders a third of their gold and shakes their realm for %d turns." % Game.SHAKEN_TURNS, 15, UIKit.WOOD, 580))
 	v.add_child(UIKit.button("Close", func(): _close(m[0])))
 
 
@@ -927,6 +987,68 @@ func _begin_human_turn(first: bool) -> void:
 				nl.custom_minimum_size = Vector2(500, 0)
 				v.add_child(nl)
 		v.add_child(UIKit.button("To Arms!", func(): _close(m[0])))
+	_show_announcements()
+
+
+## Full cards for the big moments: a final showdown begins or ends, a capital falls.
+## Only shown to a human lord; computer-only news stays in the chronicle.
+func _show_announcements() -> void:
+	var me := Game.current
+	for a in Game.take_announcements():
+		var title := ""
+		var text := ""
+		var who: int = -1
+		match a["kind"]:
+			"showdown":
+				who = a["lord"]
+				title = "The Final Showdown"
+				var n := Game.province_count(who)
+				var goal := "destroy every rival" if Game.victory == "conquest" else "rule %d provinces" % Game.win_target()
+				if who == me:
+					text = "You hold %d provinces and the throne is almost yours. Every other lord has banded together against you! They stop fighting each other and march on you. Hold on and %s to win." % [n, goal]
+				else:
+					text = "%s holds %d provinces and is close to victory! Every other lord, you included, has banded together against them. Your allies leave you alone while they fight them. Strike before they %s." % [Game.owner_name(who), n, goal]
+			"showdown_over":
+				who = a["lord"]
+				title = "The Alliance Breaks"
+				text = "%s pushed back to %d provinces. The alliance is over, and every lord fights for their own crown again." % ["You have been" if who == me else Game.owner_name(who) + " has been", Game.province_count(who)]
+			"capital":
+				var taker: int = a["taker"]
+				var loser: int = a["loser"]
+				var prov: String = Game.provinces[a["prov"]]["name"]
+				var seat: String = Game.provinces[a["seat"]]["name"] if a["seat"] >= 0 else ""
+				var gold := UIKit.num(a["loot"])
+				title = "A Capital Falls"
+				if taker == me:
+					who = loser
+					text = "You took %s, the capital of %s, and carried off %s gold from their treasury! Their whole realm is shaken: for their next %d turns their soldiers defend at three-quarters strength. Strike now!" % [prov, Game.owner_name(loser), gold, Game.SHAKEN_TURNS]
+				elif loser == me:
+					who = taker
+					text = "Your capital %s has fallen to %s, who carried off %s gold. Your court flees to %s. Your realm is shaken: for your next %d turns your soldiers defend at three-quarters strength. Hold the line!" % [prov, Game.owner_name(taker), gold, seat, Game.SHAKEN_TURNS]
+				else:
+					who = taker
+					text = "%s took %s, the capital of %s. Their realm is shaken for %d turns: their soldiers defend at three-quarters strength." % [Game.owner_name(taker), prov, Game.owner_name(loser), Game.SHAKEN_TURNS]
+		if title == "":
+			continue
+		var m := _modal(title, 560)
+		var v: VBoxContainer = m[1]
+		if who >= 0:
+			var l: Dictionary = Game.lords[who]
+			var b := Banner.new(l["color"], Data.faction(l["faction"])["emblem"], 64)
+			b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			v.add_child(b)
+		var t := UIKit.label(text, 18)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		t.custom_minimum_size = Vector2(500, 0)
+		v.add_child(t)
+		var btn := "Onward!"
+		if a["kind"] == "showdown" and a["lord"] != me:
+			btn = "Show me"
+		v.add_child(UIKit.button(btn, func():
+			_close(m[0])
+			if a["kind"] == "showdown" and a["lord"] != me:
+				map_view.focus_on(Game.lords[a["lord"]]["capital"]), 0, 56))
+		Sound.play("clash" if a["kind"] != "showdown_over" else "turn")
 
 
 func _check_game_over() -> void:

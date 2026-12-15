@@ -44,6 +44,8 @@ func _init(a_lord: int, d_lord: int, prov: int, src: int, a_army: Dictionary, d_
 		cb = Data.faction(def_faction)["castle_bonus"]
 	castle_mult = Data.CASTLES[castle_level]["def"] + (cb if castle_level > 0 else 0.0)
 	castle_mult *= 1.0 + Data.TERRAIN[terr]["def"]
+	if d_lord >= 0 and Game.shaken(d_lord) > 0:
+		castle_mult *= Game.SHAKEN_DEF  # their capital has fallen (see Game._capital_fell)
 
 
 func set_heroes(a_hero: int, d_hero: int) -> void:
