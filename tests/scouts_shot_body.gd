@@ -67,10 +67,15 @@ func _run() -> void:
 	_check("rank works", Scouts.rank(rep["all"], 2, "gold") == 1)
 	_check("first turn: no arrows yet", rep["prev"].is_empty())
 
-	# The guide opens on the report.
+	# The guide opens on the start-of-turn menu; its Scouts' Report button opens the report.
 	gs.open_guide(0)
 	await process_frame
-	_check("guide step 1 is the Scouts' Report", gs.guide.STEPS[gs.guide.step]["key"] == "scouts")
+	var sc: Button = gs.guide._body.find_child("MenuScouts", true, false)
+	_check("menu has a Scouts' Report button", sc != null)
+	if sc:
+		sc.pressed.emit()
+	await process_frame
+	_check("the button opens the Scouts' Report", gs.guide.STEPS[gs.guide.step]["key"] == "scouts")
 	var table: GridContainer = gs.guide._body.find_child("ScoutTable", true, false)
 	_check("report table is there", table != null)
 	if table:

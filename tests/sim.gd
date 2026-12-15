@@ -36,9 +36,13 @@ func _run() -> void:
 	gs.open_guide(0)
 	await process_frame
 	var g = gs.guide
-	# Step 1 is the Scouts' Report: every living lord gets a row.
-	if g.STEPS[g.step]["key"] != "scouts" or g._body.find_child("ScoutTable", true, false) == null:
-		push_error("turn guide does not open on the Scouts' Report")
+	if g.STEPS[g.step]["key"] != "menu" or g._body.find_child("Choice_hire", true, false) == null:
+		push_error("turn guide does not open on the start-of-turn menu")
+	gs.open_guide("scouts")
+	await process_frame
+	# The Scouts' Report: every living lord gets a row.
+	if g._body.find_child("ScoutTable", true, false) == null:
+		push_error("the Scouts' Report has no table")
 	gs.open_guide("hire")
 	await process_frame
 	var men_before: int = game.lord_men(0)
@@ -58,6 +62,8 @@ func _run() -> void:
 	print("guide hire: men %d -> %d, gold %d -> %d" % [men_before, game.lord_men(0), gold_before, game.lords[0]["gold"]])
 	if game.lord_men(0) <= men_before:
 		push_error("hiring through the turn guide did nothing")
+	g.next()
+	await process_frame
 	g.next()
 	await process_frame
 	g.next()

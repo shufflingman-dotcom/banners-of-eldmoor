@@ -1,22 +1,35 @@
 class_name TurnGuide
 extends Control
-## The guided turn: a full-screen walk through the Scouts' Report, then Hire,
-## Build and March, ending on End Turn. Each step has a strip of the player's provinces to pick
-## from, big thumb-sized buttons, and Back / Next. "Map" hides the guide for
-## free play on the map; the Turn Guide button on the map brings it back.
+## The guided turn. It opens on the start-of-turn menu: four big painted choices
+## (Build your army, Manage your resources, Build defences, Attack). Tapping one
+## jumps to its step; Next walks them in that order, ending on End Turn. Each step
+## has a strip of the player's provinces to pick from, big thumb-sized buttons,
+## and Back / Next. The Scouts' Report (who leads in land, army and resources) is
+## a smaller button on the menu, outside the Next walk. "Map" hides the guide for free play on the map; the Turn Menu
+## button on the map brings it back.
 
 const STEPS := [
+	{"key": "menu", "title": "Your turn", "hint": ""},
 	{"key": "scouts", "title": "Scouts' Report", "hint": ""},
-	{"key": "hire", "title": "Hire troops",
+	{"key": "hire", "title": "Build your army",
 		"hint": "Pick a province, then choose how many soldiers to raise there. They cost gold, and come from that land's people.", "help": "army"},
+	{"key": "resources", "title": "Manage your resources",
+		"hint": "Every land makes gold, food, wood, stone and iron each season, and keeps its goods. Sell what you can spare for gold, or see your whole realm's wealth. More land means more of everything.", "help": "gold"},
 	{"key": "build", "title": "Build defences",
-		"hint": "Castles make a land safer and richer. Building one costs gold from your treasury plus wood, stone and iron stored in that land: forests cut wood, hills and mountains dig stone and iron. Anything missing can be bought from merchants.", "help": "build"},
-	{"key": "march", "title": "Attack or march",
+		"hint": "Walls and castles make a land safer, richer and slow to besiege. Building one costs gold from your treasury plus wood, stone and iron stored in that land: forests cut wood, hills and mountains dig stone and iron. Anything missing can be bought from merchants. If a foe lays siege to a land, march an army in to break it.", "help": "build"},
+	{"key": "march", "title": "Attack",
 		"hint": "Pick an army, then tap the land you want to attack, here or on the map. Any time on your turn you can also press ⚔ Map and tap any land to attack it."},
 	{"key": "end", "title": "End your turn",
 		"hint": ""},
 ]
 const BTN_H := 60
+## The four big choices on the start-of-turn menu, in turn order.
+const CHOICES := [
+	{"key": "hire", "title": "Build your army", "desc": "Hire soldiers in your lands"},
+	{"key": "resources", "title": "Manage your resources", "desc": "What your lands make, sell goods, buy materials"},
+	{"key": "build", "title": "Build defences", "desc": "Raise walls and castles to keep your lands safe"},
+	{"key": "march", "title": "Attack", "desc": "March an army on an enemy land and take it"},
+]
 
 var gs  # GameScreen
 var step := 0
@@ -92,7 +105,7 @@ func _ready() -> void:
 
 # ------------------------------------------------------------ navigation
 
-## The index of the step with this key ("scouts", "hire", "build", "march", "end").
+## The step number for a key ("menu", "scouts", "hire", "resources", "build", "march", "end").
 static func step_of(key: String) -> int:
 	for i in STEPS.size():
 		if STEPS[i]["key"] == key:
@@ -115,13 +128,19 @@ func next() -> void:
 	if step == STEPS.size() - 1:
 		gs._request_end_turn()
 		return
-	step += 1
+	var key: String = STEPS[step]["key"]
+	step = step_of("hire") if key == "menu" or key == "scouts" else step + 1
 	refresh()
 
 
-## Back a step; from the first step, back out to the map.
+## Back a step (the first job and the Scouts' Report go back to the menu);
+## from the menu, back out to the map.
 func back() -> void:
-	if step > 0:
+	var key: String = STEPS[step]["key"]
+	if key == "hire" or key == "scouts":
+		step = 0
+		refresh()
+	elif step > 0:
 		step -= 1
 		refresh()
 	else:
@@ -146,15 +165,21 @@ func refresh() -> void:
 		return
 	var s: Dictionary = STEPS[step]
 	var lord: Dictionary = Game.lords[Game.current]
-	_title.text = s["title"]
-	var where := "Step %d of %d" % [step + 1, STEPS.size() - 1] if step < STEPS.size() - 1 else Game.season_name()
+	_title.text = s["title"] if s["key"] != "menu" else "Your turn, Lord %s" % lord["name"]
+	var first := step_of("hire")
+	var jobs := step_of("end") - first
+	var where := "Step %d of %d" % [step - first + 1, jobs] if step >= first and step < first + jobs else Game.season_name()
 	_sub.text = "%s · %s gold (+%s a season)" % [where, UIKit.num(lord["gold"]), UIKit.num(HelpBook.taxes_per_season(Game.current))]
-	_next_btn.text = "End Turn" if step == STEPS.size() - 1 else "Next ›"
+	_next_btn.text = "End Turn" if step == STEPS.size() - 1 else ("Start ›" if step == 0 else "Next ›")
 	for c in _strip.get_children():
 		c.queue_free()
 	for c in _body.get_children():
 		c.queue_free()
 	var key: String = s["key"]
+	if key == "menu":
+		_strip_scroll.visible = false
+		_fill_menu()
+		return
 	if key == "end":
 		_strip_scroll.visible = false
 		_fill_end()
@@ -205,6 +230,7 @@ func refresh() -> void:
 	var prov: Dictionary = Game.provinces[pid]
 	match key:
 		"hire": _fill_hire(prov)
+		"resources": _fill_resources(prov)
 		"build": _fill_build(prov)
 		"march": _fill_march(prov)
 	_body_scroll.scroll_vertical = 0
@@ -242,6 +268,8 @@ func _strip_text(key: String, p: Dictionary) -> String:
 			return "%s%s · %s" % [star, p["name"], "no walls" if p["castle"] == 0 else Data.CASTLES[p["castle"]]["name"]]
 		"march":
 			return "%s%s · %s men" % [star, p["name"], UIKit.short_num(Battle.total(p["army"]))]
+		"resources":
+			return "%s%s · +%s gold" % [star, p["name"], UIKit.short_num(Game.province_yield(p, Game.current)["gold"])]
 	return p["name"]
 
 
@@ -254,7 +282,179 @@ func _empty_text(key: String) -> String:
 	return "You hold no provinces."
 
 
+# ------------------------------------------------------------ start-of-turn menu
+
+## Four big painted choices in a 2x2 grid, each with a picture, its name, one
+## line on what it does and how things stand; then the smaller extras.
+func _fill_menu() -> void:
+	var me: int = Game.current
+	var fid: String = Game.lords[me]["faction"]
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL  # big screens: the choices fill the page
+	_body.add_child(grid)
+	var units: Array = Data.faction(fid)["units"]
+	var pics := {
+		"hire": "res://assets/units/%s.jpg" % units[0]["id"],
+		"resources": "res://assets/map/sprites/market_stall_1.png",
+		"build": "res://assets/map/sprites/castle_keep_%s.png" % fid,
+		"march": "res://assets/units/%s.jpg" % units[units.size() - 1]["id"],
+	}
+	# Each choice is half the panel wide; small phones get a smaller picture and type.
+	var col := (size.x - 60.0) * 0.5
+	var tier := 0 if col < 400.0 else (1 if col < 520.0 else 2)
+	for c in CHOICES:
+		var key: String = c["key"]
+		var b := _choice_button(c["title"], c["desc"], _choice_status(key), pics.get(key, ""), tier)
+		b.name = "Choice_" + key
+		if key == "march":
+			UIKit.hostile(b)
+		b.pressed.connect(func():
+			Sound.play("select", 0.05)
+			open(step_of(key)))
+		grid.add_child(b)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 8)
+	_body.add_child(row)
+	extra_menu_buttons(row)
+	row.add_child(UIKit.button("Look at the map", show_map, 200, BTN_H - 4))
+	var end := UIKit.button("End Turn", func(): open(STEPS.size() - 1), 200, BTN_H - 4)
+	end.name = "MenuEndTurn"
+	row.add_child(end)
+	_body_scroll.scroll_vertical = 0
+
+
+## Hook for smaller extra buttons on the menu (e.g. the Scouts' Report).
+func extra_menu_buttons(row: HBoxContainer) -> void:
+	var sc := UIKit.button("Scouts' Report", func():
+		Sound.play("select", 0.05)
+		open(step_of("scouts")), 200, BTN_H - 4)
+	sc.name = "MenuScouts"
+	sc.tooltip_text = "Who leads in land, army and resources"
+	row.add_child(sc)
+
+
+## tier 0 = small phone, 1 = big phone, 2 = tablet / desktop.
+func _choice_button(title: String, desc: String, status: String, pic: String, tier := 1) -> Button:
+	var compact := tier == 0
+	var b := UIKit.button("", func(): pass, 0, 112 if compact else 132)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var m := MarginContainer.new()
+	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side in ["left", "right"]:
+		m.add_theme_constant_override("margin_" + side, 12 if compact else 18)
+	for side in ["top", "bottom"]:
+		m.add_theme_constant_override("margin_" + side, 8 if compact else 10)
+	b.add_child(m)
+	var h := HBoxContainer.new()
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 8 if compact else 12)
+	m.add_child(h)
+	if pic != "" and ResourceLoader.exists(pic):
+		var frame := PanelContainer.new()
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fs := StyleBoxFlat.new()
+		fs.bg_color = Color(0.12, 0.08, 0.05, 0.55)
+		fs.border_color = UIKit.GOLD.darkened(0.25)
+		fs.set_border_width_all(2)
+		fs.set_corner_radius_all(8)
+		frame.add_theme_stylebox_override("panel", fs)
+		frame.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		h.add_child(frame)
+		var tr := TextureRect.new()
+		tr.texture = load(pic)
+		var px: int = [64, 72, 120][tier]
+		tr.custom_minimum_size = Vector2(px, px)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		frame.add_child(tr)
+	var v := VBoxContainer.new()
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 2)
+	h.add_child(v)
+	var t := UIKit.label(title, [22, 23, 34][tier], UIKit.GOLD)
+	t.add_theme_font_override("font", UIKit.serif(700))
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size = Vector2(80, 0)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.add_theme_color_override("font_outline_color", Color(0.1, 0.05, 0.02))
+	t.add_theme_constant_override("outline_size", 4)
+	v.add_child(t)
+	var lines := [[desc, [15, 16, 20][tier], UIKit.CREAM]]
+	if not compact:
+		lines.append([status, [15, 14, 18][tier], UIKit.CREAM.darkened(0.12)])
+	for line in lines:
+		if line[0] == "":
+			continue
+		var l := UIKit.label(line[0], line[1], line[2])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.custom_minimum_size = Vector2(80, 0)
+		l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(l)
+	return b
+
+
+## One short line on how things stand for each choice.
+func _choice_status(key: String) -> String:
+	var me: int = Game.current
+	var lord: Dictionary = Game.lords[me]
+	match key:
+		"hire":
+			return "%s soldiers · %s gold to spend" % [UIKit.num(Game.lord_men(me)), UIKit.num(lord["gold"])]
+		"resources":
+			return "+%s gold a season from %d lands" % [UIKit.num(HelpBook.taxes_per_season(me)), Game.province_count(me)]
+		"build":
+			var open_lands := _provinces_for("build").size()
+			var besieged := Siege.besieged_lands(me).size()
+			if besieged > 0:
+				return "%d of your lands besieged!" % besieged
+			return "%d lands could be stronger" % open_lands if open_lands > 0 else "Every land has the mightiest fortress"
+		"march":
+			var ready := _provinces_for("march").size()
+			return ("1 army ready to march" if ready == 1 else "%d armies ready to march" % ready) if ready > 0 else "No army can march this season"
+	return ""
+
+
 # ------------------------------------------------------------ step pages
+
+func _fill_resources(p: Dictionary) -> void:
+	var me: int = Game.current
+	var y := Game.province_yield(p, me)
+	_body.add_child(UIKit.label("%s makes each season" % p["name"], 22, UIKit.ACCENT))
+	var made := UIKit.label(IncomeScreen.gains_text(y), 20, UIKit.INK)
+	made.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body.add_child(made)
+	var stored := UIKit.label("Stored here: %s food · %s wood · %s stone · %s iron" % [UIKit.num(p["food"]), UIKit.num(p["wood"]), UIKit.num(p["stone"]), UIKit.num(p["iron"])], 18, UIKit.WOOD)
+	stored.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_body.add_child(stored)
+	var row := HFlowContainer.new()
+	row.alignment = FlowContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("h_separation", 8)
+	row.add_theme_constant_override("v_separation", 6)
+	_body.add_child(row)
+	var sell := UIKit.button("Sell goods here for gold", func():
+		gs.selected = p["id"]
+		gs._show_sell(), 0, BTN_H)
+	sell.name = "ResourcesSell"
+	row.add_child(sell)
+	var wealth := UIKit.button("Your whole realm's wealth", func(): gs.show_income(), 0, BTN_H)
+	wealth.name = "ResourcesWealth"
+	row.add_child(wealth)
+	if p["castle"] < Data.CASTLES.size() - 1:
+		row.add_child(UIKit.button("Buy materials & build here ›", func():
+			picked["build"] = p["id"]
+			open(step_of("build")), 0, BTN_H))
+
 
 func _fill_hire(p: Dictionary) -> void:
 	_body.add_child(UIKit.label("Hire in %s" % p["name"], 22, UIKit.ACCENT))
@@ -345,7 +545,7 @@ func _fill_end() -> void:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	c.add_child(row)
-	row.add_child(UIKit.button("‹ Go back", back, 180, BTN_H + 8))
+	row.add_child(UIKit.button("‹ Turn menu", func(): open(0), 180, BTN_H + 8))
 	row.add_child(UIKit.button("Look at the map", show_map, 220, BTN_H + 8))
 	var end := UIKit.button("End Turn", func(): gs._request_end_turn(), 220, BTN_H + 8)
 	end.add_theme_font_size_override("font_size", 26)
