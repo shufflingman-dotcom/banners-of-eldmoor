@@ -28,6 +28,7 @@ var _pinch_d0 := 1.0
 var _pinch_s0 := 1.0
 var _applied_ms := 0
 var _eat_mouse := false  # swallow the emulated mouse events of a drag or pinch
+var _claimed := false  # a control in group "touch_claim" (the battlefield) owns this gesture
 
 
 func _ready() -> void:
@@ -36,6 +37,19 @@ func _ready() -> void:
 
 func _px(pos: Vector2) -> Vector2:
 	return get_viewport().get_final_transform() * pos
+
+
+## True when a control in the "touch_claim" group (it has
+## claims_touch(pos, fingers)) wants this gesture for itself, e.g. the
+## battlefield's own pinch-zoom and drag.
+func _claimed_by(fingers: int) -> bool:
+	for n in get_tree().get_nodes_in_group("touch_claim"):
+		if not n.has_method("claims_touch"):
+			continue
+		for p in _touches.values():
+			if n.claims_touch(get_viewport().get_final_transform().affine_inverse() * p, fingers):
+				return true
+	return false
 
 
 ## True when a pinch should zoom the interface rather than the map.
@@ -71,6 +85,11 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			_vel = Vector2.ZERO
 			_start_px = _touches[e.index]
 			_last_ms = Time.get_ticks_msec()
+			_claimed = _claimed_by(1)
+		elif _touches.size() == 2 and _claimed_by(2):
+			# The battlefield zooms itself; stop any page scroll the first finger began.
+			_claimed = true
+			_scrolling = false
 		elif _touches.size() == 2 and ui_owns_pinch():
 			var pts: Array = _touches.values()
 			_pinching = true
@@ -81,6 +100,10 @@ func _on_touch(e: InputEventScreenTouch) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	_touches.erase(e.index)
+	if _claimed:
+		if _touches.is_empty():
+			_claimed = false
+		return
 	if _pinching:
 		get_viewport().set_input_as_handled()
 		if _touches.size() < 2:
@@ -100,6 +123,8 @@ func _on_drag(e: InputEventScreenDrag) -> void:
 	if not _touches.has(e.index):
 		return
 	_touches[e.index] = _px(e.position)
+	if _claimed:
+		return
 	if _pinching:
 		get_viewport().set_input_as_handled()
 		var pts: Array = _touches.values()
