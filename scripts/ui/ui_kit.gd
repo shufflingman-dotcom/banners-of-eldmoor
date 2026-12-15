@@ -115,7 +115,7 @@ static func modal(parent: Node, title: String, min_size := Vector2(560, 0), on_b
 	center.add_child(panel)
 	# Never ask for more width than the screen has (phones at large UI sizes).
 	var clamp_w := func():
-		if back.size.x > 0:
+		if is_instance_valid(back) and is_instance_valid(panel) and back.size.x > 0:
 			panel.custom_minimum_size.x = minf(min_size.x, back.size.x - 16)
 	back.resized.connect(clamp_w)
 	clamp_w.call_deferred()

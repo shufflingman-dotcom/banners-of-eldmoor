@@ -200,15 +200,20 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	await _snap("win_bar_showdown")
-	var cap3: int = Game.lords[3]["capital"]
-	var b3 := Battle.new(0, 3, cap3, Game.lords[0]["capital"], {"knights": 5000}, Game.provinces[cap3]["army"], 0, "plains")
+	# A rival with land to spare loses its capital (lord 1 gets some back first).
+	for p in Game.provinces:
+		if p["owner"] == -1 and Game.province_count(1) < 6:
+			p["owner"] = 1
+	var cap1b: int = Game.lords[1]["capital"]
+	var b3 := Battle.new(0, 1, cap1b, Game.lords[0]["capital"], {"knights": 5000}, Game.provinces[cap1b]["army"], 0, "plains")
 	b3.resolve_all()
 	Game.conclude_battle(b3)
+	_check("rival survives with a new seat", Game.lords[1]["alive"] and Game.shaken(1) == 2)
 	gs._show_announcements()
 	await process_frame
 	await _snap("win_capital_card")
 	await _clear(gs)
-	gs.selected = Game.lords[3]["capital"]
+	gs.selected = Game.lords[1]["capital"]
 	gs._dirty = true
 	await process_frame
 	await process_frame
