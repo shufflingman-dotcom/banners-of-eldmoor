@@ -11,6 +11,8 @@ var def: Dictionary
 var att_start: Dictionary
 var def_start: Dictionary
 var castle_mult := 1.0
+var castle_level := 0  # the castle on the contested province (0 = none)
+var retreated := false  # the attacker sounded the retreat
 var terrain := "plains"
 var round_no := 0
 var max_rounds := 16
@@ -34,6 +36,7 @@ func _init(a_lord: int, d_lord: int, prov: int, src: int, a_army: Dictionary, d_
 	att_start = att.duplicate()
 	def_start = def.duplicate()
 	terrain = terr
+	self.castle_level = castle_level
 	att_faction = Game.lords[a_lord]["faction"] if a_lord >= 0 else ""
 	def_faction = Game.lords[d_lord]["faction"] if d_lord >= 0 else ""
 	var cb := 0.0
@@ -187,6 +190,7 @@ func retreat() -> void:
 	# Attacker pulls back, losing a tenth of the survivors in the rout.
 	for k in att:
 		att[k] = int(att[k] * 0.9)
+	retreated = true
 	_finish("defender")
 
 
