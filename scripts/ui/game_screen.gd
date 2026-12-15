@@ -268,7 +268,11 @@ func _place_target_buttons() -> void:
 	for t in _target_btns:
 		var b: Button = _target_btns[t]
 		var at := map_view.world_to_screen(Game.provinces[t]["center"]) - off
-		b.position = (at - b.size * 0.5).round()
+		# Keep every button fully on screen and out of the phone's notch, corners and home bar
+		# (this control is already inside the safe area), even while the camera is still gliding.
+		var p := at - b.size * 0.5
+		p = p.clamp(Vector2(4, 4), (size - b.size - Vector2(4, 4)).max(Vector2(4, 4)))
+		b.position = p.round()
 
 func _on_tap(id: int) -> void:
 	if move_mode:
