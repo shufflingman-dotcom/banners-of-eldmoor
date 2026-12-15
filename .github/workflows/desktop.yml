@@ -73,6 +73,8 @@ jobs:
             xvfb-run -a -s "-screen 0 1400x1000x24" ~/godot/godot --rendering-driver opengl3 \
               --resolution $1 -s res://tests/dialog_shot.gd -- build/phone_check $2
           done
+          xvfb-run -a -s "-screen 0 1400x1000x24" ~/godot/godot --rendering-driver opengl3 \
+            --resolution 852x393 -s res://tests/scouts_shot.gd -- build/phone_check touch
 
       - name: Export Windows, macOS and Linux
         run: |
