@@ -431,7 +431,9 @@ func _fill_card() -> void:
 			sl.custom_minimum_size = Vector2(340, 0)
 			card_box.add_child(sl)
 	var army: Dictionary = p["army"]
-	if Battle.total(army) == 0:
+	if not mine and map_view.is_fogged(p["id"]):
+		card_box.add_child(UIKit.label("Hidden in the mist: you can't see its soldiers.", 16, UIKit.WOOD))
+	elif Battle.total(army) == 0:
 		card_box.add_child(UIKit.label("No soldiers here." if p["owner"] >= 0 else "Unguarded.", 16, UIKit.WOOD))
 	else:
 		var flow := HFlowContainer.new()
@@ -460,6 +462,134 @@ func _fill_card() -> void:
 		var mv := UIKit.button("March", _start_move, 90)
 		mv.disabled = p["moved"] or Battle.total(army) == 0 or Siege.is_besieged(p)
 		row.add_child(mv)
+	elif not mine and _peek.is_empty() and not _replaying:
+		_fill_attack(p)
+
+
+# ------------------------------------------------------------ tap a land to attack it
+
+## Which of your armies is picked to attack each land from its card (target id -> source id).
+var _attack_from := {}
+
+
+## Your armies that could attack `p` right now: lands of yours next to it with
+## soldiers that have not marched and are not shut in by a siege. Strongest first.
+func attackers_of(p: Dictionary) -> Array:
+	var out := []
+	for n in p["neighbors"]:
+		var q: Dictionary = Game.provinces[n]
+		if q["owner"] == Game.current and not q["moved"] and Battle.total(q["army"]) > 0 and not Siege.is_besieged(q):
+			out.append(q)
+	out.sort_custom(func(a, b): return Battle.total(a["army"]) > Battle.total(b["army"]))
+	return out
+
+
+## The bottom of an enemy or unclaimed land's card: a big Attack button with the
+## army that will go (the strongest one next door; "Other army" swaps it), or, when
+## no army can reach it, why not in plain words and what to do instead.
+func _fill_attack(p: Dictionary) -> void:
+	var s := Siege.of(p)
+	if not s.is_empty() and int(s["lord"]) == Game.current:
+		return  # your own siege camp: its card already has Storm / Lift siege
+	var srcs := attackers_of(p)
+	if srcs.is_empty():
+		card_box.add_child(_note(_why_no_attack(p), 15, UIKit.ACCENT))
+		var way := _way_toward(p)
+		if way.size() == 2 and way[1] != p["id"]:
+			var step: Dictionary = Game.provinces[way[1]]
+			var sb := UIKit.button("Show me: %s" % step["name"], func():
+				_on_tap(step["id"])
+				map_view.focus_on(step["id"]), 0, 48)
+			sb.name = "AttackWayButton"
+			card_box.add_child(sb)
+		return
+	var pick: int = _attack_from.get(p["id"], srcs[0]["id"])
+	var src: Dictionary = srcs[0]
+	for q in srcs:
+		if q["id"] == pick:
+			src = q
+	var verb := "Attack"
+	if Siege.can_besiege(Game.current, p):
+		verb = "Attack or besiege"
+	var b := UIKit.button("⚔ %s %s" % [verb, p["name"]], func(): _show_move_dialog(p["id"], src["id"]), 0, 56)
+	b.name = "TapAttackButton"
+	b.add_theme_font_size_override("font_size", 20)
+	UIKit.hostile(b)
+	card_box.add_child(b)
+	var row := HBoxContainer.new()
+	card_box.add_child(row)
+	var from := _note("From %s with %s men" % [src["name"], UIKit.num(Battle.total(src["army"]))], 15, UIKit.WOOD, 200)
+	from.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(from)
+	if srcs.size() > 1:
+		var i := srcs.find(src)
+		var nxt: Dictionary = srcs[(i + 1) % srcs.size()]
+		var ob := UIKit.small_button("Other army ›", func():
+			_attack_from[p["id"]] = nxt["id"]
+			_dirty = true)
+		ob.name = "OtherArmyButton"
+		row.add_child(ob)
+
+
+## Why none of your armies can attack `p` this season.
+func _why_no_attack(p: Dictionary) -> String:
+	var mine_next: Array = p["neighbors"].filter(func(n): return Game.provinces[n]["owner"] == Game.current)
+	if mine_next.is_empty():
+		var way := _way_toward(p)
+		if way.is_empty():
+			return "Too far: none of your lands border %s, and there is no way there over land." % p["name"]
+		var first: String = Game.provinces[way[1]]["name"]
+		if way[0] > 2:
+			return "Too far: none of your lands border %s. It lies %d lands from your realm, so conquer your way there, starting with %s." % [p["name"], way[0], first]
+		return "Too far: none of your lands border %s. Take %s first (it lies in between), then attack from there." % [p["name"], first]
+	var empty := []
+	var marched := []
+	var besieged := []
+	for n in mine_next:
+		var q: Dictionary = Game.provinces[n]
+		if Siege.is_besieged(q):
+			besieged.append(q["name"])
+		elif Battle.total(q["army"]) == 0:
+			empty.append(q["name"])
+		else:
+			marched.append(q["name"])
+	var bits := []
+	if not marched.is_empty():
+		bits.append("the army in %s has already marched this season" % _names(marched))
+	if not empty.is_empty():
+		bits.append("%s %s no soldiers (hire some there)" % [_names(empty), "has" if empty.size() == 1 else "have"])
+	if not besieged.is_empty():
+		bits.append("%s %s under siege" % [_names(besieged), "is" if besieged.size() == 1 else "are"])
+	return "No army can attack %s this season: %s." % [p["name"], "; ".join(bits)]
+
+
+func _names(a: Array) -> String:
+	if a.size() <= 1:
+		return "".join(a)
+	return ", ".join(a.slice(0, a.size() - 1)) + " and " + a[-1]
+
+
+## The shortest way over land from your realm to `p`: [lands from your nearest
+## land, the first land to take]. Empty if nothing of yours connects to it.
+func _way_toward(p: Dictionary) -> Array:
+	var prev := {p["id"]: -1}
+	var queue := [p["id"]]
+	while not queue.is_empty():
+		var cur: int = queue.pop_front()
+		for n in Game.provinces[cur]["neighbors"]:
+			if prev.has(n):
+				continue
+			prev[n] = cur
+			if Game.provinces[n]["owner"] == Game.current:
+				# Walk back towards `p`: the land right after yours is the first to take.
+				var steps := 1
+				var c := cur
+				while prev[c] != -1:
+					steps += 1
+					c = prev[c]
+				return [steps, cur]
+			queue.append(n)
+	return []
 
 
 func _moved_text(p: Dictionary) -> String:
@@ -799,8 +929,10 @@ func _wrap_to(l: Label, w: float) -> Label:
 	return l
 
 
-func _show_move_dialog(target: int) -> void:
-	var src: Dictionary = Game.provinces[selected]
+func _show_move_dialog(target: int, from := -1) -> void:
+	if from < 0:
+		from = selected
+	var src: Dictionary = Game.provinces[from]
 	var dst: Dictionary = Game.provinces[target]
 	var hostile: bool = dst["owner"] != Game.current
 	var relief: bool = not hostile and Siege.is_besieged(dst)
@@ -811,6 +943,7 @@ func _show_move_dialog(target: int) -> void:
 	var v: VBoxContainer = m[1]
 	if hostile:
 		var dm := Battle.total(dst["army"])
+		v.add_child(UIKit.label("Your army marches from %s." % src["name"], 16, UIKit.INK))
 		v.add_child(UIKit.label("Held by %s with about %d defenders%s." % [Game.owner_name(dst["owner"]), dm if dm > 0 else int(dst["pop"] / 8.0), "" if dst["castle"] == 0 else " behind a " + Data.CASTLES[dst["castle"]]["name"]], 16, UIKit.WOOD))
 		for note in DiplomacyUI.attack_notes(Game.current, dst):
 			var nl := UIKit.label(note, 15, UIKit.ACCENT)

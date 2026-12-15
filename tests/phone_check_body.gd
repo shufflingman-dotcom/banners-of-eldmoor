@@ -161,6 +161,37 @@ func _run() -> void:
 		Siege.lift(walled)
 		gs.selected = game.lords[0]["capital"]
 		gs._dirty = true
+		# Tap any land to attack it: a neighbour's card (Attack button), a far land's card (why not).
+		var cap2: Dictionary = Game.provinces[game.lords[0]["capital"]]
+		var foe: Dictionary = Game.provinces[cap2["neighbors"][1]]
+		foe["owner"] = 1
+		gs.map_view.input_enabled = true
+		gs._on_tap(foe["id"])
+		gs.map_view.focus_on(foe["id"])
+		await create_timer(0.6).timeout
+		await _check(main, slug, "tap_attack", dev)
+		if gs.card.find_child("TapAttackButton", true, false) == null:
+			failures += 1
+			report.append("  FAIL no Attack button on a neighbouring enemy land")
+		gs._show_move_dialog(foe["id"], gs.attackers_of(foe)[0]["id"])
+		await _check(main, slug, "tap_attack_dialog", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
+		gs.map_view.input_enabled = true
+		var far := -1
+		var best := 0.0
+		for q in Game.provinces:
+			var d: float = q["center"].distance_to(cap2["center"])
+			if q["owner"] != 0 and d > best and gs.attackers_of(q).is_empty() and q["neighbors"].all(func(n): return Game.provinces[n]["owner"] != 0):
+				best = d
+				far = q["id"]
+		gs._on_tap(far)
+		gs.map_view.focus_on(far)
+		await create_timer(0.6).timeout
+		await _check(main, slug, "tap_too_far", dev)
+		if gs.card.find_child("AttackWayButton", true, false) == null:
+			failures += 1
+			report.append("  FAIL no way-there button on a far land")
 		# Attack step: picking a target happens on the map.
 		gs.open_guide(2)
 		gs.pick_target_on_map(game.lords[0]["capital"])

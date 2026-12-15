@@ -49,6 +49,7 @@ static func _lands() -> Array:
 		"Your lands have a shining gold edge on the map, and your banner flies over each one.",
 		"Your capital has a gold arrow marked ♛ Your castle. Press My Castle (or the ♛ Home button at the edge of the map) to fly back to it.",
 		"Tap any of your lands to open its card: its people, its stores of goods and its soldiers. The Sell, Hire, Build and March buttons are on that card.",
+		"Tap any other land to attack it: its card shows a big Attack button and which of your armies next door will go. If none can reach it, the card says why.",
 		"Mist hides lands you have not explored yet. Your lands and their neighbours are always clear.",
 	]
 	if Game.in_game and Game.campaign.is_empty():

@@ -11,7 +11,7 @@ const STEPS := [
 	{"key": "build", "title": "Build defences",
 		"hint": "Castles make a land safer and richer. Building one costs gold from your treasury plus wood, stone and iron stored in that land: forests cut wood, hills and mountains dig stone and iron.", "help": "build"},
 	{"key": "march", "title": "Attack or march",
-		"hint": "Pick an army, then tap the land you want to attack, here or on the map."},
+		"hint": "Pick an army, then tap the land you want to attack, here or on the map. Any time on your turn you can also press ⚔ Map and tap any land to attack it."},
 	{"key": "end", "title": "End your turn",
 		"hint": ""},
 ]
@@ -65,7 +65,9 @@ func _ready() -> void:
 	tv.add_child(_title)
 	_sub = UIKit.label("", 15, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
 	tv.add_child(_sub)
-	var map_btn := UIKit.button("Map", show_map, 96, BTN_H)
+	# Leaves the guide for the map, where tapping any land offers to attack it.
+	var map_btn := UIKit.button("⚔ Map", show_map, 110, BTN_H)
+	map_btn.tooltip_text = "Go to the map: tap any land there to attack it"
 	map_btn.name = "MapButton"
 	head.add_child(map_btn)
 	_next_btn = UIKit.button("Next ›", next, 130, BTN_H)
