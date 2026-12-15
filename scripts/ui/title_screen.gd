@@ -210,7 +210,7 @@ func _build_column(mode: String) -> void:
 		w = nav.size.x + 220.0
 		head.position = Vector2((w - head.size.x) * 0.5, 44.0)
 		nav.position = Vector2(110.0, head.position.y + head.size.y + 14.0)
-		h = nav.position.y + nav.size.y + 56.0
+		h = nav.position.y + nav.size.y + 84.0  # room for the version line under the buttons
 	else:
 		if mode == "narrow":
 			w = 640.0
@@ -264,9 +264,12 @@ func _build_column(mode: String) -> void:
 	_column.move_child(panel, 1)
 
 	var inset := Vector2(38, 30) if mode == "narrow" else Vector2(70, 34)
-	var ver := _label(BuildInfo.text(), null, 15, Color("#513827"))
-	ver.size = Vector2(340, 20)
-	ver.position = Vector2((w - 340.0) * 0.5, h - (64.0 if mode == "wide" else inset.y + 44.0))
+	# Clear of the frame and big enough to read on a phone: Ollie checks it to see
+	# whether the home-screen app has the latest build.
+	var ver := _label(BuildInfo.text(), null, 20, Color("#2e1d12"))
+	ver.size = Vector2(460, 26)
+	ver.position = Vector2((w - 460.0) * 0.5, nav.position.y + nav.size.y + (14.0 if mode == "wide" else 30.0))
+	ver.name = "Version"
 	_column.add_child(ver)
 
 
