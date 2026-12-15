@@ -23,6 +23,7 @@ var chronicle: Array[String] = []  # events since the last human turn
 var heroes: Array = []  # see heroes.gd
 var pending_events: Array = []  # random events waiting for a human lord (see events.gd)
 var campaign: Dictionary = {}  # set while a story chapter is played (see campaign.gd)
+var diplo: Dictionary = {}  # truces, alliances, trust and offers (see diplomacy.gd)
 
 # Rival turns on the map: while record_ai_turns is on, each AI lord's marches and attacks
 # are noted with the map as it looked before and after, so the game screen can play them
@@ -68,6 +69,7 @@ func new_game(config: Array, diff: int, opts := {}) -> void:
 	heroes.clear()
 	pending_events.clear()
 	campaign = {}
+	diplo = {}
 	season = 0
 	year = 1
 	winner = -1
@@ -133,6 +135,12 @@ func _place_capitals() -> void:
 		cap["wood"] = 30 * Data.SCALE
 		cap["stone"] = 20 * Data.SCALE
 		cap["army"] = _starter_army(lord["faction"])
+		if lord["ai"]:
+			var am: float = Data.AI_START_ARMY[clampi(difficulty, 0, 2)]
+			for k in cap["army"]:
+				cap["army"][k] = int(cap["army"][k] * am)
+		else:
+			lord["gold"] = int(lord["gold"] * Data.PLAYER_START_GOLD[clampi(difficulty, 0, 2)])
 		var n := 0
 		for nid in cap["neighbors"]:
 			var q: Dictionary = provinces[nid]
@@ -303,6 +311,8 @@ func _start_turn_economy(lord_id: int) -> void:
 		if p["owner"] != lord_id:
 			continue
 		p["moved"] = false
+		if p.has("siege"):
+			continue  # cut off by a siege camp: no harvest, taxes or growth
 		var t: Dictionary = Data.TERRAIN[p["terrain"]]
 		var scale: float = p["pop"] / 100.0
 		p["food"] += int(t["food"] * scale * season_food)
@@ -381,7 +391,7 @@ func hire_cost(fid: String, uid: String, n: int) -> Dictionary:
 func can_hire(p: Dictionary, uid: String, n: int) -> bool:
 	var lord: Dictionary = lords[p["owner"]]
 	var c := hire_cost(lord["faction"], uid, n)
-	return n > 0 and lord["gold"] >= c["gold"] and p["iron"] >= c["iron"] and n <= max_recruits(p)
+	return n > 0 and lord["gold"] >= c["gold"] and p["iron"] >= c["iron"] and n <= max_recruits(p) and not p.has("siege")
 
 
 func hire(p: Dictionary, uid: String, n: int) -> bool:
@@ -399,7 +409,7 @@ func hire(p: Dictionary, uid: String, n: int) -> bool:
 
 
 func can_build(p: Dictionary) -> bool:
-	if p["castle"] >= Data.CASTLES.size() - 1:
+	if p["castle"] >= Data.CASTLES.size() - 1 or p.has("siege"):
 		return false
 	var c: Dictionary = Data.CASTLES[p["castle"] + 1]
 	return lords[p["owner"]]["gold"] >= c["gold"] and p["wood"] >= c["wood"] and p["stone"] >= c["stone"] and p["iron"] >= c["iron"]
@@ -424,6 +434,23 @@ func build(p: Dictionary) -> bool:
 ## hero_mode: 1 = the hero here marches too, 0 = stays, -1 = auto (see Heroes.follows).
 func move_army(src: Dictionary, dst: Dictionary, troops: Dictionary, hero_mode := -1) -> Battle:
 	var lord_id: int = src["owner"]
+	if src.has("siege") and src != dst:
+		return null  # a besieged garrison can only sally out against the camp
+	if dst["owner"] == lord_id and dst.has("siege"):
+		# Marching into our own besieged land means fighting the camp outside it first.
+		var hr := Heroes.follows(src, dst, troops, hero_mode)
+		var rb := Siege.relief(lord_id, src, dst, troops, hr)
+		var rr := _note_start(lord_id, src, dst, troops)
+		if not rr.is_empty():
+			rr["kind"] = "attack"
+			rr["defender"] = int(dst["siege"]["lord"])
+			_pending_attack = rr
+		if rb != null and is_ai(lord_id):
+			# The computer's marches don't wait for a battle screen: fight it out now.
+			rb.resolve_all()
+			conclude_battle(rb)
+			return null
+		return rb
 	var rec := _note_start(lord_id, src, dst, troops)
 	var hero := Heroes.follows(src, dst, troops, hero_mode)
 	for k in troops:
@@ -441,6 +468,7 @@ func move_army(src: Dictionary, dst: Dictionary, troops: Dictionary, hero_mode :
 			replay.append(rec)
 		state_changed.emit()
 		return null
+	Diplomacy.note_attack(lord_id, dst["owner"])
 	var defenders: Dictionary = dst["army"].duplicate()
 	if Battle.total(defenders) == 0 and dst["owner"] >= 0:
 		defenders = {"militia": int(dst["pop"] / 8.0)}
@@ -471,6 +499,11 @@ func conclude_battle(b: Battle) -> void:
 	_stat_add(b.attacker_lord, "fallen", att_lost)
 	_stat_add(b.defender_lord, "slain", att_lost)
 	_stat_add(b.defender_lord, "fallen", def_lost)
+	if b.kind == "relief":
+		Siege.conclude_relief(b)
+		Heroes.after_battle(b, dst)
+		_finish_battle(b)
+		return
 	if att_won:
 		_stat_add(b.attacker_lord, "lands_taken", 1)
 		_stat_add(b.defender_lord, "lands_lost", 1)
@@ -483,6 +516,7 @@ func conclude_battle(b: Battle) -> void:
 		dst["pop"] = int(dst["pop"] * 0.8)
 		var line := "%s seized %s from %s." % [att_name, dst["name"], dfn_name]
 		_post(line, b)
+		Siege.on_captured(dst)
 		if lost_lord >= 0:
 			_check_lord(lost_lord)
 	else:
@@ -495,6 +529,10 @@ func conclude_battle(b: Battle) -> void:
 			_clean_army(src)
 		_post("%s held %s against %s." % [dfn_name, dst["name"], att_name], b)
 	Heroes.after_battle(b, dst)
+	_finish_battle(b)
+
+
+func _finish_battle(b: Battle) -> void:
 	if not _pending_attack.is_empty() and _pending_attack["to"] == b.province_id:
 		_pending_attack["won"] = b.winner == "attacker"
 		_pending_attack["lost"] = Battle.total(b.att_start) - Battle.total(b.att)
@@ -610,6 +648,8 @@ func _run_from_current() -> int:
 			return -1
 		var lord: Dictionary = lords[current]
 		_start_turn_economy(current)
+		Diplomacy.start_turn(current)
+		Siege.start_turn(current)
 		Heroes.start_turn(current)
 		Events.roll(current)
 		_check_victory()
@@ -624,7 +664,10 @@ func _run_from_current() -> int:
 		if lord.get("legacy_ai", false):
 			load("res://tests/ai_legacy.gd").take_turn(current)
 		else:
-			AI.take_turn(current)
+			Diplomacy.ai_turn(current)
+			Siege.ai_turn(current)
+			if winner == -1:
+				AI.take_turn(current)
 		_ai_acting = -1
 		_check_victory()
 		if winner != -1:
@@ -664,7 +707,10 @@ func human_count() -> int:
 func save_game() -> bool:
 	var dyn := []
 	for p in provinces:
-		dyn.append({"owner": p["owner"], "pop": p["pop"], "food": p["food"], "wood": p["wood"], "stone": p["stone"], "iron": p["iron"], "army": p["army"], "castle": p["castle"], "moved": p["moved"]})
+		var pd := {"owner": p["owner"], "pop": p["pop"], "food": p["food"], "wood": p["wood"], "stone": p["stone"], "iron": p["iron"], "army": p["army"], "castle": p["castle"], "moved": p["moved"]}
+		if p.has("siege"):
+			pd["siege"] = Siege.to_save(p)
+		dyn.append(pd)
 	var ls := []
 	for l in lords:
 		var c: Dictionary = l.duplicate()
@@ -672,7 +718,7 @@ func save_game() -> bool:
 		c["color"] = l["color"].to_html()
 		ls.append(c)
 	var data := {"version": 2, "lords": ls, "provinces": dyn, "current": current, "season": season, "year": year, "difficulty": difficulty,
-		"heroes": heroes, "pending_events": pending_events, "campaign": campaign}
+		"heroes": heroes, "pending_events": pending_events, "campaign": campaign, "diplo": diplo}
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f == null:
 		return false
@@ -710,6 +756,7 @@ func load_game() -> bool:
 		for k in s["army"]:
 			army[k] = int(s["army"][k])
 		p["army"] = army
+		Siege.from_save(p, s.get("siege", null))
 	current = int(d["current"])
 	season = int(d["season"])
 	year = int(d["year"])
@@ -724,6 +771,8 @@ func load_game() -> bool:
 		e["lord"] = int(e["lord"])
 		e["prov"] = int(e["prov"])
 		pending_events.append(e)
+	diplo = {}
+	Diplomacy.from_save(d.get("diplo", {}))
 	campaign = d.get("campaign", {})
 	for k in campaign:
 		campaign[k] = int(campaign[k])

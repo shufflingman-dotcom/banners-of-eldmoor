@@ -118,6 +118,14 @@ const CASTLES := [
 const DIFFICULTY := ["Easy", "Normal", "Hard"]
 const AI_GOLD_BONUS := [0.8, 1.0, 1.35]
 const AI_ATTACK_RATIO := [1.9, 1.5, 1.25]
+## The player's starting gold and the rivals' starting armies, by difficulty.
+const PLAYER_START_GOLD := [1.5, 1.0, 1.0]
+const AI_START_ARMY := [0.8, 1.0, 1.25]
+const DIFFICULTY_INFO := [
+	"Easy: rivals earn less gold, start with smaller armies, attack only when sure of winning and gladly make peace. You start with extra gold.",
+	"Normal: a fair fight. Rivals play as well as you do and make peace when it suits them.",
+	"Hard: rivals earn a third more gold, start with bigger armies, take more risks, gang up on you and drive hard bargains.",
+]
 
 const DEFAULT_LORD_NAMES := ["Aldric", "Maewen", "Grusk", "Thyra", "Vorn", "Isolde"]
 const DEFAULT_HOUSES := ["Oakhold", "Silverglade", "Ashcrag", "Ironmere", "Duskfen", "Highmoor"]

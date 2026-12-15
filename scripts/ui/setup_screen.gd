@@ -10,6 +10,7 @@ var difficulty := 1
 var diff_btn: Button
 var start_btn: Button
 var warn: Label
+var diff_info: Label
 
 
 func _ready() -> void:
@@ -54,6 +55,9 @@ func _ready() -> void:
 	bottom.add_child(diff_btn)
 	start_btn = UIKit.button("Begin Conquest", _start, 240)
 	bottom.add_child(start_btn)
+	diff_info = UIKit.label("", 16, UIKit.PARCHMENT, HORIZONTAL_ALIGNMENT_CENTER)
+	diff_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(diff_info)
 	warn = UIKit.label("", 18, Color(1, 0.6, 0.5), HORIZONTAL_ALIGNMENT_CENTER)
 	v.add_child(warn)
 	_refresh()
@@ -130,6 +134,7 @@ func _refresh() -> void:
 		if s["control"] == 0:
 			humans += 1
 	diff_btn.text = "Difficulty: " + Data.DIFFICULTY[difficulty]
+	diff_info.text = Data.DIFFICULTY_INFO[difficulty]
 	start_btn.disabled = active < 2 or humans < 1
 	warn.text = "" if not start_btn.disabled else "You need at least two lords and one human player."
 

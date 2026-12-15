@@ -49,7 +49,7 @@ static func _threat(p: Dictionary) -> float:
 	var biggest := 0.0
 	for n in p["neighbors"]:
 		var q: Dictionary = Game.provinces[n]
-		if q["owner"] >= 0 and q["owner"] != p["owner"]:
+		if q["owner"] >= 0 and q["owner"] != p["owner"] and not Diplomacy.at_peace(q["owner"], p["owner"]):
 			var s := Battle.strength(q["army"])
 			t += s
 			biggest = maxf(biggest, s)
@@ -267,6 +267,7 @@ static func _target_value(lord_id: int, q: Dictionary) -> float:
 			v += 120.0
 		if not foe["ai"]:
 			v += 15.0 * Game.difficulty
+		v += Diplomacy.target_bonus(lord_id, q["owner"])
 	return v
 
 
@@ -300,7 +301,7 @@ static func _attack(lord_id: int) -> void:
 		var best_score := -INF
 		for n in p["neighbors"]:
 			var q: Dictionary = Game.provinces[n]
-			if q["owner"] == lord_id:
+			if q["owner"] == lord_id or not Diplomacy.can_attack(lord_id, q["owner"]):
 				continue
 			var d := Battle.strength(_defenders(q)) * _defence_mult(q)
 			# Cheap filter before the war-game.
@@ -335,7 +336,7 @@ static func _combined_assaults(lord_id: int) -> void:
 	for p in Game.lord_provinces(lord_id):
 		for n in p["neighbors"]:
 			var q: Dictionary = Game.provinces[n]
-			if q["owner"] == lord_id or seen.has(n):
+			if q["owner"] == lord_id or seen.has(n) or not Diplomacy.can_attack(lord_id, q["owner"]):
 				continue
 			seen[n] = true
 			var waves := []
