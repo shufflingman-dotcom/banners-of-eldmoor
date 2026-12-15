@@ -36,6 +36,11 @@ func _run() -> void:
 	gs.open_guide(0)
 	await process_frame
 	var g = gs.guide
+	# Step 1 is the Scouts' Report: every living lord gets a row.
+	if g.STEPS[g.step]["key"] != "scouts" or g._body.find_child("ScoutTable", true, false) == null:
+		push_error("turn guide does not open on the Scouts' Report")
+	gs.open_guide("hire")
+	await process_frame
 	var men_before: int = game.lord_men(0)
 	var gold_before: int = game.lords[0]["gold"]
 	var hire_btn = null

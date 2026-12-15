@@ -17,6 +17,7 @@ const ACTIONS := [
 	["open_menu", "Menu", [KEY_ESCAPE]],
 	["go_capital", "Go to my castle", [KEY_HOME]],
 	["realm", "Realm overview", [KEY_R]],
+	["scouts", "Scouts' Report", [KEY_T]],
 	["pan_up", "Scroll map up", [KEY_W, KEY_UP]],
 	["pan_down", "Scroll map down", [KEY_S, KEY_DOWN]],
 	["pan_left", "Scroll map left", [KEY_A, KEY_LEFT]],

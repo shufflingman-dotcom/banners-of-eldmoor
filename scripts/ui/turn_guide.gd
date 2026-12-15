@@ -1,11 +1,12 @@
 class_name TurnGuide
 extends Control
-## The guided turn: a full-screen walk through Hire, then Build, then March,
-## ending on End Turn. Each step has a strip of the player's provinces to pick
+## The guided turn: a full-screen walk through the Scouts' Report, then Hire,
+## Build and March, ending on End Turn. Each step has a strip of the player's provinces to pick
 ## from, big thumb-sized buttons, and Back / Next. "Map" hides the guide for
 ## free play on the map; the Turn Guide button on the map brings it back.
 
 const STEPS := [
+	{"key": "scouts", "title": "Scouts' Report", "hint": ""},
 	{"key": "hire", "title": "Hire troops",
 		"hint": "Pick a province, then choose how many soldiers to raise there. They cost gold, and come from that land's people.", "help": "army"},
 	{"key": "build", "title": "Build defences",
@@ -91,7 +92,18 @@ func _ready() -> void:
 
 # ------------------------------------------------------------ navigation
 
-func open(at := 0) -> void:
+## The index of the step with this key ("scouts", "hire", "build", "march", "end").
+static func step_of(key: String) -> int:
+	for i in STEPS.size():
+		if STEPS[i]["key"] == key:
+			return i
+	return 0
+
+
+## Opens at a step: its index, or its key (e.g. "march").
+func open(at = 0) -> void:
+	if at is String:
+		at = step_of(at)
 	step = clampi(at, 0, STEPS.size() - 1)
 	if step == 0:
 		picked.clear()
@@ -146,6 +158,11 @@ func refresh() -> void:
 	if key == "end":
 		_strip_scroll.visible = false
 		_fill_end()
+		return
+	if key == "scouts":
+		_strip_scroll.visible = false
+		ScoutsReport.fill(_body, gs)
+		_body_scroll.scroll_vertical = 0
 		return
 	_strip_scroll.visible = true
 	_hint = UIKit.label(s["hint"], 16, UIKit.WOOD)

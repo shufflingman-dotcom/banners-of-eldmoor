@@ -246,7 +246,8 @@ func _build_guide() -> void:
 	add_child(guide)
 
 
-func open_guide(at := 0) -> void:
+## Opens the turn guide at a step index or key ("scouts", "hire", "build", "march", "end").
+func open_guide(at = 0) -> void:
 	_cancel_move()
 	guide.open(at)
 	map_view.input_enabled = false
@@ -689,7 +690,7 @@ func _back_from_move() -> void:
 	_cancel_move()
 	if _march_from_guide:
 		_march_from_guide = false
-		open_guide(2)
+		open_guide("march")
 
 
 ## After an army marched or fought for the guide, carry on with the March step.
@@ -697,7 +698,7 @@ func _resume_guide_march() -> void:
 	if _march_from_guide:
 		_march_from_guide = false
 		if Game.winner == -1:
-			open_guide(2)
+			open_guide("march")
 
 
 func _go_capital() -> void:
@@ -1231,7 +1232,13 @@ func _show_pending_events() -> void:
 func _show_realm() -> void:
 	var m := _modal("The Realm of Eldmoor", 640)
 	var v: VBoxContainer = m[1]
-	v.add_child(UIKit.button("Diplomacy: truces, alliances, tribute", func():
+	var top := HBoxContainer.new()
+	top.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(top)
+	var scouts := UIKit.button("Scouts' Report", func(): ScoutsReport.open(self), 0, 52)
+	scouts.name = "ScoutsButton"
+	top.add_child(scouts)
+	top.add_child(UIKit.button("Diplomacy: truces, alliances, tribute", func():
 		_close(m[0])
 		DiplomacyUI.open(self), 0, 52))
 	var grid := GridContainer.new()
@@ -1246,7 +1253,10 @@ func _show_realm() -> void:
 			pact_tag = " (ally)" if Diplomacy.allied(Game.current, l["id"]) else " (truce)"
 		grid.add_child(UIKit.label("%s of %s%s%s" % [l["name"], l["house"], "" if l["alive"] else " (fallen)", pact_tag], 18))
 		grid.add_child(UIKit.label(str(Game.province_count(l["id"])), 18))
-		grid.add_child(UIKit.label(str(Game.lord_men(l["id"])), 18))
+		# Rivals' armies are the scouts' rounded guess, as on the Scouts' Report.
+		var men := Game.lord_men(l["id"])
+		var guess := Scouts.shown(Game.current, l["id"], "men", men)
+		grid.add_child(UIKit.label(("" if Scouts.exact(Game.current, l["id"]) else "~") + UIKit.num(guess), 18))
 		grid.add_child(UIKit.label(str(l["gold"]) if not l["ai"] or l["id"] == Game.current else "?", 18))
 	v.add_child(UIKit.label("Difficulty: " + Data.DIFFICULTY[clampi(Game.difficulty, 0, 2)], 15, UIKit.WOOD))
 	var free := Game.province_count(-1)
@@ -1342,6 +1352,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_go_capital()
 	elif event.is_action_pressed("realm"):
 		_show_realm()
+	elif InputMap.has_action("scouts") and event.is_action_pressed("scouts"):
+		ScoutsReport.open(self)
 	else:
 		return
 	get_viewport().set_input_as_handled()
@@ -1403,6 +1415,7 @@ func _begin_human_turn(first: bool) -> void:
 	if Game.winner != -1:
 		_check_game_over()
 		return
+	Scouts.note_turn(Game.current)  # for the Scouts' Report's "since last turn" arrows
 	# A new lord's first turn: show them their castle and lands before anything else.
 	if IntroReveal.wanted(_me()):
 		close_guide()
