@@ -64,7 +64,7 @@ static func fever(lord_id: int) -> float:
 
 ## Odds this lord needs before attacking lord `foe`'s land.
 static func _need_odds(lord_id: int, foe: int) -> float:
-	var need: float = WIN_CHANCE[Game.difficulty] - 0.2 * fever(lord_id)
+	var need: float = WIN_CHANCE[Game.difficulty] + _winter_caution() - 0.2 * fever(lord_id)
 	if foe >= 0 and foe == Game.showdown and lord_id != foe:
 		need -= 0.1  # the whole realm is at stake
 	return maxf(need, 0.4)
@@ -350,10 +350,6 @@ static func _troops_to_send(p: Dictionary) -> Dictionary:
 
 
 static func _attack(lord_id: int) -> void:
-<<<<<<< HEAD
-=======
-	var need_odds: float = WIN_CHANCE[Game.difficulty] + _winter_caution()
->>>>>>> origin/main
 	var owned := Game.lord_provinces(lord_id)
 	owned.sort_custom(func(a, b): return Battle.strength(a["army"]) > Battle.strength(b["army"]))
 	for p in owned:
@@ -398,10 +394,6 @@ static func _attack(lord_id: int) -> void:
 ## Several border armies strike the same strong target one after another,
 ## each wave wearing the defenders down. Breaks stalemates against big garrisons.
 static func _combined_assaults(lord_id: int) -> void:
-<<<<<<< HEAD
-=======
-	var need_odds: float = WIN_CHANCE[Game.difficulty] + _winter_caution()
->>>>>>> origin/main
 	var seen := {}
 	for p in Game.lord_provinces(lord_id):
 		for n in p["neighbors"]:
