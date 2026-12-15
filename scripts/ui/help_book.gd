@@ -124,7 +124,7 @@ static func _goods() -> Array:
 
 static func _build() -> Array:
 	var out := [
-		"How: tap one of your lands, press Build. Or use the Build step of the Turn Guide.",
+		"How: tap one of your lands, press Defences. Or tap Build defences on the Turn Menu.",
 		"You build castles, one level at a time:",
 	]
 	for i in range(1, Data.CASTLES.size()):
@@ -146,7 +146,7 @@ static func _build() -> Array:
 
 static func _army() -> Array:
 	return [
-		"How: tap one of your lands, press Hire (or the Hire step of the Turn Guide).",
+		"How: tap one of your lands, press Army (or tap Build your army on the Turn Menu).",
 		"• Soldiers cost gold from your treasury; the best also need iron stored in that land.",
 		"• They come from that land's people, so a busy town can raise a bigger army.",
 		"• Every soldier eats each season, so a big army needs full granaries.",

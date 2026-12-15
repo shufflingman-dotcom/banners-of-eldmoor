@@ -233,7 +233,8 @@ func _build_zoom_buttons() -> void:
 
 ## The full-screen Hire > Build > March guide, plus the map button that reopens it.
 func _build_guide() -> void:
-	guide_btn = UIKit.button("Turn Guide", func(): open_guide(0), 150, 56)
+	guide_btn = UIKit.button("Turn Menu", func(): open_guide(0), 150, 56)
+	guide_btn.tooltip_text = "Build your army, manage resources, build defences, attack"
 	guide_btn.anchor_left = 1.0
 	guide_btn.anchor_right = 1.0
 	guide_btn.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -456,10 +457,10 @@ func _fill_card() -> void:
 	if mine and _peek.is_empty():
 		var row := HBoxContainer.new()
 		card_box.add_child(row)
-		row.add_child(UIKit.button("Sell", _show_sell, 80))
-		row.add_child(UIKit.button("Hire", _show_hire, 80))
-		row.add_child(UIKit.button("Build", _show_build, 80))
-		var mv := UIKit.button("March", _start_move, 90)
+		row.add_child(UIKit.button("Sell", _show_sell, 70))
+		row.add_child(UIKit.button("Army", _show_hire, 80))
+		row.add_child(UIKit.button("Defences", _show_build, 100))
+		var mv := UIKit.button("Attack", _start_move, 90)
 		mv.disabled = p["moved"] or Battle.total(army) == 0 or Siege.is_besieged(p)
 		row.add_child(mv)
 	elif not mine and _peek.is_empty() and not _replaying:
@@ -692,7 +693,7 @@ func _back_from_move() -> void:
 	_cancel_move()
 	if _march_from_guide:
 		_march_from_guide = false
-		open_guide(2)
+		open_guide(TurnGuide.step_of("march"))
 
 
 ## After an army marched or fought for the guide, carry on with the March step.
@@ -700,7 +701,7 @@ func _resume_guide_march() -> void:
 	if _march_from_guide:
 		_march_from_guide = false
 		if Game.winner == -1:
-			open_guide(2)
+			open_guide(TurnGuide.step_of("march"))
 
 
 func _go_capital(wealth := true) -> void:

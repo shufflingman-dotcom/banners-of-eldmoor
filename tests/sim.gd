@@ -36,6 +36,10 @@ func _run() -> void:
 	gs.open_guide(0)
 	await process_frame
 	var g = gs.guide
+	if g._body.find_child("Choice_hire", true, false) == null:
+		push_error("start-of-turn menu has no Build your army choice")
+	gs.open_guide(g.step_of("hire"))
+	await process_frame
 	var men_before: int = game.lord_men(0)
 	var gold_before: int = game.lords[0]["gold"]
 	var hire_btn = null
@@ -53,6 +57,8 @@ func _run() -> void:
 	print("guide hire: men %d -> %d, gold %d -> %d" % [men_before, game.lord_men(0), gold_before, game.lords[0]["gold"]])
 	if game.lord_men(0) <= men_before:
 		push_error("hiring through the turn guide did nothing")
+	g.next()
+	await process_frame
 	g.next()
 	await process_frame
 	g.next()
