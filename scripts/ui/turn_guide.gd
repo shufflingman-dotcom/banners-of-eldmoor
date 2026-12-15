@@ -45,12 +45,7 @@ func _ready() -> void:
 		margin.add_theme_constant_override("margin_" + side, 6)
 	add_child(margin)
 	var panel := PanelContainer.new()
-	var sb: StyleBoxFlat = get_theme_stylebox("panel", "PanelContainer").duplicate()
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override("panel", UIKit.paint_panel(16, 14))
 	margin.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
@@ -281,7 +276,7 @@ func _fill_march(src: Dictionary) -> void:
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.clip_text = true
 		if hostile:
-			b.add_theme_color_override("font_color", UIKit.ACCENT)
+			UIKit.hostile(b)
 		var did: int = dst["id"]
 		b.pressed.connect(func():
 			gs.selected = src["id"]

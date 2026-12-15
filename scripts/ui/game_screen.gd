@@ -444,7 +444,7 @@ func _build_target_buttons() -> void:
 		var b := UIKit.button(("⚔ Attack %s" if hostile else "➜ %s") % p["name"], func(): _on_tap(t), 0, 50)
 		b.add_theme_font_size_override("font_size", 17)
 		if hostile:
-			b.add_theme_color_override("font_color", UIKit.ACCENT)
+			UIKit.hostile(b)
 		b.tooltip_text = "%s · %s" % [p["name"], Game.owner_name(p["owner"])]
 		_target_layer.add_child(b)
 		_target_btns[t] = b

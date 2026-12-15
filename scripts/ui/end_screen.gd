@@ -41,12 +41,7 @@ func _ready() -> void:
 		margin.add_theme_constant_override("margin_" + side, 6)
 	_panel_root.add_child(margin)
 	var panel := PanelContainer.new()
-	var sb: StyleBoxFlat = get_theme_stylebox("panel", "PanelContainer").duplicate()
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	panel.add_theme_stylebox_override("panel", sb)
+	panel.add_theme_stylebox_override("panel", UIKit.paint_panel(18, 14))
 	margin.add_child(panel)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
