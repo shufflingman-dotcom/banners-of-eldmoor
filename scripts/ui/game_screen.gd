@@ -27,7 +27,17 @@ var _replaying := false  # the rival lords' turns are playing on the map
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if MapFrame.available():
+		var frame := MapFrame.new()
+		add_child(frame)
 	_build_sidebar()
+	var frame_node := get_child(0) as MapFrame
+	if frame_node:
+		var fit := func(): frame_node.set_left_inset(sidebar.position.x + sidebar.size.x * sidebar.scale.x if sidebar.is_visible_in_tree() else -INF)
+		sidebar.resized.connect(fit)
+		sidebar.item_rect_changed.connect(fit)
+		sidebar.visibility_changed.connect(fit)
+		fit.call_deferred()
 	_build_card()
 	_target_layer = Control.new()
 	_target_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

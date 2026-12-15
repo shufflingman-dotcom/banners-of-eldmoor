@@ -48,6 +48,10 @@ var _mat: ShaderMaterial
 
 
 var _painted_hd := false
+## Full-size pieces of the painting for close zoom (null without them).
+var hires: HiResLayer
+## Ollie's painted mountains, hills and woods standing on the map.
+var terrain_art: TerrainOverlay
 
 
 func _ready() -> void:
@@ -84,6 +88,14 @@ func _ready() -> void:
 	_setup_ground(mat)
 	sprite.material = mat
 	add_child(sprite)
+	if _painted_hd and HiResLayer.available():
+		hires = HiResLayer.new()
+		hires.view = self
+		hires.setup(mat)
+		add_child(hires)
+	terrain_art = TerrainOverlay.new()
+	terrain_art.view = self
+	add_child(terrain_art)
 	detail = DetailLayer.new()
 	detail.view = self
 	add_child(detail)
@@ -135,10 +147,26 @@ func _probe_shader() -> void:
 		# The 4096 px painting did not load: use the 2048 px map art instead.
 		sprite.texture = load("res://assets/map/terrain.png")
 		sprite.scale = Game.map_size / sprite.texture.get_size()
+		if hires:
+			hires.disable()
 	if not shaded:
 		shader_ok = false
 		sprite.material = null
+		if hires:
+			hires.drop_shader()
 	shader_checked.emit(shader_ok)
+
+
+## True while the camera is gliding, easing its zoom or sliding after a flick (not while the
+## player's own finger moves it). Heavy work such as loading map pieces waits for it.
+func is_easing() -> bool:
+	return _glide_to != Vector2.INF or _vel != Vector2.ZERO or absf(camera.zoom.x - _zoom_goal) > _zoom_goal * 0.01
+
+
+## The part of the map on screen, in map units.
+func visible_map_rect() -> Rect2:
+	var size := get_viewport_rect().size / camera.zoom.x
+	return Rect2(camera.position - size * 0.5, size)
 
 
 ## Map point -> position in the viewport (the same units the HUD uses).
@@ -171,8 +199,11 @@ func _process(delta: float) -> void:
 	if input_enabled:
 		_keyboard_pan(delta)
 	_move_camera(delta)
-	_mat.set_shader_parameter("time_s", _time)
-	_mat.set_shader_parameter("zoom", camera.zoom.x)
+	var covered := hires != null and hires.tick(delta, _time)
+	sprite.visible = not covered
+	if not covered:
+		_mat.set_shader_parameter("time_s", _time)
+		_mat.set_shader_parameter("zoom", camera.zoom.x)
 	detail.visible = Settings.map_details
 
 
