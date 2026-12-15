@@ -44,6 +44,7 @@ func _ready() -> void:
 	_target_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_target_layer)
 	_build_mode_bar()
+	_build_peek_bar()
 	_build_zoom_buttons()
 	var hero_marks := HeroOverlay.new()
 	hero_marks.view = map_view
@@ -124,7 +125,7 @@ func _update_cover() -> void:
 	if hide_hud:
 		_hidden_hud.clear()
 		for c in get_children():
-			if c == guide or c == modal_layer or c == tutorial or not (c is CanvasItem):
+			if c == guide or c == modal_layer or c == tutorial or c == _peek_bar or not (c is CanvasItem):
 				continue
 			_hidden_hud[c] = c.visible
 			c.visible = false
@@ -263,6 +264,66 @@ func _build_mode_bar() -> void:
 	mode_bar.visible = false
 
 
+# ------------------------------------------------------------ show me on the map
+
+## While a message's "Show me" has the map up: what to put back afterwards.
+var _peek := {}
+var _peek_bar: PanelContainer
+var _peek_lbl: Label
+
+
+func _build_peek_bar() -> void:
+	_peek_bar = PanelContainer.new()
+	_peek_bar.anchor_left = 0.5
+	_peek_bar.anchor_right = 0.5
+	_peek_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_peek_bar.offset_top = 10
+	add_child(_peek_bar)
+	var h := HBoxContainer.new()
+	_peek_bar.add_child(h)
+	var b := UIKit.button("‹ Back to the message", end_show_on_map, 0, 48)
+	b.name = "BackButton"
+	h.add_child(b)
+	_peek_lbl = UIKit.label("", 20, UIKit.ACCENT)
+	h.add_child(_peek_lbl)
+	_peek_bar.visible = false
+
+
+## A message's "Show me": sets the open dialogs (and the turn guide) aside, shows
+## the land on the map with its card, and a bar to go back to them. Before, it only
+## moved the camera under the dialog, so on a phone or over the guide nothing happened.
+func show_on_map(prov: int) -> void:
+	if _peek.is_empty():
+		var hidden := []
+		for c in modal_layer.get_children():
+			if c is CanvasItem and c.visible:
+				c.visible = false
+				hidden.append(c)
+		_peek = {"dialogs": hidden, "guide": guide.visible, "selected": selected, "input": map_view.input_enabled}
+		guide.visible = false
+	_cancel_move()
+	selected = prov
+	_peek_lbl.text = Game.provinces[prov]["name"]
+	_peek_bar.visible = true
+	map_view.input_enabled = true
+	map_view.focus_on(prov)
+	_dirty = true
+
+
+func end_show_on_map() -> void:
+	if _peek.is_empty():
+		return
+	for c in _peek["dialogs"]:
+		if is_instance_valid(c):
+			c.visible = true
+	guide.visible = _peek["guide"]
+	selected = _peek["selected"]
+	map_view.input_enabled = _peek["input"]
+	_peek.clear()
+	_peek_bar.visible = false
+	_dirty = true
+
+
 # ------------------------------------------------------------ refresh
 
 func _me() -> Dictionary:
@@ -277,8 +338,8 @@ func _refresh() -> void:
 	map_view.refresh()
 	_build_target_buttons()
 	_fill_card()
-	guide_btn.visible = not guide.visible and not _replaying
-	sidebar.visible = not guide.visible  # covered anyway; keeps it out of touch hit-tests
+	guide_btn.visible = not guide.visible and not _replaying and _peek.is_empty()
+	sidebar.visible = not guide.visible and _peek.is_empty()  # covered anyway; keeps it out of touch hit-tests
 	if guide.visible:
 		guide.refresh()
 	if _hud_off:
@@ -337,7 +398,7 @@ func _fill_card() -> void:
 		card_box.add_child(flow)
 		if mine and p["moved"]:
 			card_box.add_child(UIKit.label("These troops have marched this season.", 14, UIKit.WOOD))
-	if mine:
+	if mine and _peek.is_empty():
 		var row := HBoxContainer.new()
 		card_box.add_child(row)
 		row.add_child(UIKit.button("Sell", _show_sell, 80))
@@ -767,7 +828,7 @@ func _show_pending_events() -> void:
 		t.custom_minimum_size = Vector2(520, 0)
 		v.add_child(t)
 		if pe["prov"] >= 0:
-			v.add_child(UIKit.button("Show me", func(): map_view.focus_on(pe["prov"]), 0, 48))
+			v.add_child(UIKit.button("Show me", func(): show_on_map(pe["prov"]), 0, 48))
 		if e.has("choices"):
 			for i in e["choices"].size():
 				var c: Dictionary = e["choices"][i]
@@ -848,6 +909,11 @@ func _start_tutorial() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if not _peek.is_empty():
+		if event.is_action_pressed("open_menu"):
+			end_show_on_map()
+			get_viewport().set_input_as_handled()
 		return
 	var busy := modal_layer.get_children().any(func(c): return not (c is Confetti))
 	if event.is_action_pressed("open_menu"):

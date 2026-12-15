@@ -75,5 +75,31 @@ func _run() -> void:
 		back.queue_free()
 		await _snap("dialog_closed")
 		_check("%s: tutorial back after closing" % name, gs.tutorial.is_visible_in_tree())
+	# An event's "Show me" over the full-screen turn guide (Ollie's iPhone report).
+	gs.tutorial.queue_free()
+	gs.open_guide(0)
+	var prov: int = Game.lords[0]["capital"]
+	Game.pending_events.append({"lord": 0, "id": Events.data()["events"][0]["id"], "prov": prov})
+	gs._show_pending_events()
+	await _snap("event_over_guide")
+	var ev: Control = gs.modal_layer.get_child(gs.modal_layer.get_child_count() - 1)
+	var show_btn: Button = null
+	for b in ev.find_children("*", "Button", true, false):
+		if b.text == "Show me":
+			show_btn = b
+	_check("event has a Show me button", show_btn != null)
+	if show_btn:
+		show_btn.pressed.emit()
+		await _snap("event_show_me")
+		_check("show me: event dialog set aside", not ev.visible)
+		_check("show me: turn guide set aside", not gs.guide.visible)
+		_check("show me: map is visible and takes input", gs.map_view.visible and gs.map_view.input_enabled)
+		_check("show me: land selected", gs.selected == prov)
+		_check("show me: back bar shown", gs._peek_bar.visible)
+		gs.end_show_on_map()
+		await _snap("event_back")
+		_check("back: event dialog returns", ev.visible)
+		_check("back: turn guide returns", gs.guide.visible)
+		_check("back: bar gone", not gs._peek_bar.visible)
 	print("dialog_shot: %d failures" % fails)
 	quit(1 if fails > 0 else 0)
