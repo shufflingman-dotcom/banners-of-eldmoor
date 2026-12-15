@@ -66,6 +66,11 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
           tools/phone_check.sh ~/godot/godot build/phone_check
+          for r in "1280x720 desk" "852x393 touch" "667x375 touch"; do
+            set -- $r
+            xvfb-run -a -s "-screen 0 1400x1000x24" ~/godot/godot --rendering-driver opengl3 \
+              --resolution $1 -s res://tests/dialog_shot.gd -- build/phone_check $2
+          done
 
       - name: Export Windows, macOS and Linux
         run: |

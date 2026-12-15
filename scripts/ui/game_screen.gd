@@ -62,6 +62,7 @@ func _ready() -> void:
 
 func _process(_d: float) -> void:
 	_update_cover()
+	_place_dialogs()
 	if _dirty:
 		_dirty = false
 		_refresh()
@@ -138,6 +139,41 @@ func _update_cover() -> void:
 func _exit_tree() -> void:
 	if _covered:
 		RenderingServer.set_default_clear_color(_clear_color)
+
+
+# ------------------------------------------------------------ dialogs vs HUD
+
+## Keeps open dialogs clear of the HUD. A centred dialog used to sit over the
+## sidebar's right edge and cut its numbers in half, and the tutorial box showed
+## through the dimmed backdrop. Now each dialog centres in the space right of the
+## sidebar when it fits there; when it can't (phones), the sidebar fades out
+## instead of being half covered. The tutorial hides while any dialog is up.
+func _place_dialogs() -> void:
+	if modal_layer == null:
+		return
+	var open := false
+	var fade_sidebar := false
+	var side := sidebar.get_global_rect().end.x - modal_layer.get_global_rect().position.x if sidebar.visible else 0.0
+	for back in modal_layer.get_children():
+		if not (back is Control) or not back.visible:
+			continue
+		open = true
+		var center := back.get_child(0) as CenterContainer if back.get_child_count() > 0 else null
+		if center == null or center.get_child_count() == 0:
+			continue  # battle, film, replay...: full-screen pages hide the HUD themselves
+		var want: float = (center.get_child(0) as Control).get_combined_minimum_size().x + 16.0
+		var inset := side if side > 0.0 and want <= back.size.x - side else 0.0
+		if not is_equal_approx(center.offset_left, inset):
+			center.offset_left = inset
+		if inset == 0.0 and side > 0.0:
+			fade_sidebar = true
+	var a := 0.0 if fade_sidebar else 1.0
+	if sidebar.modulate.a != a:
+		sidebar.modulate.a = a
+	if is_instance_valid(tutorial):
+		var show := not open and not guide.visible
+		if tutorial.visible != show:
+			tutorial.visible = show
 
 
 # ------------------------------------------------------------ layout
@@ -245,8 +281,6 @@ func _refresh() -> void:
 	sidebar.visible = not guide.visible  # covered anyway; keeps it out of touch hit-tests
 	if guide.visible:
 		guide.refresh()
-	if is_instance_valid(tutorial):
-		tutorial.visible = not guide.visible
 	if _hud_off:
 		for c in _hidden_hud:
 			if is_instance_valid(c):
