@@ -94,7 +94,8 @@ func _ready() -> void:
 	centre.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	centre.add_theme_constant_override("separation", 2)
 	info.add_child(centre)
-	centre.add_child(UIKit.label("Each figure = %d %s" % [field.per_fig, "man" if field.per_fig == 1 else "men"], 15, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER))
+	var zoom_tip := "pinch to zoom" if DisplayServer.is_touchscreen_available() else "scroll to zoom"
+	centre.add_child(UIKit.label("Each figure = %d %s  ·  %s" % [field.per_fig, "man" if field.per_fig == 1 else "men", zoom_tip], 15, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER))
 	log_lbl = UIKit.label("", 16, UIKit.INK, HORIZONTAL_ALIGNMENT_CENTER)
 	log_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	centre.add_child(log_lbl)
@@ -257,8 +258,10 @@ func _update() -> void:
 	close_btn.visible = battle.finished
 	if battle.finished:
 		_auto = false
-		field.set_outcome(battle.winner)
 		var won := battle.winner == "attacker"
+		var winner_lord := battle.attacker_lord if won else battle.defender_lord
+		field.set_outcome(battle.winner, "VICTORY!" if won == human_attacker else "DEFEAT",
+			"%s holds the field" % Game.owner_name(winner_lord), won == human_attacker)
 		if not _announced:
 			_announced = true
 			Sound.play("victory" if won == human_attacker else "defeat")
