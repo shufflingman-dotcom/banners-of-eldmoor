@@ -120,6 +120,10 @@ func _run() -> void:
 		await _check(main, slug, "realm", dev)
 		for c in gs.modal_layer.get_children():
 			c.free()
+		ScoutsReport.open(gs)
+		await _check(main, slug, "scouts_dialog", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
 		gs.show_income()
 		await _check(main, slug, "wealth", dev)
 		for c in gs.modal_layer.get_children():
@@ -197,7 +201,7 @@ func _run() -> void:
 			failures += 1
 			report.append("  FAIL no way-there button on a far land")
 		# Attack step: picking a target happens on the map.
-		gs.open_guide(TurnGuide.step_of("march"))
+		gs.open_guide("march")
 		gs.pick_target_on_map(game.lords[0]["capital"])
 		await create_timer(1.2).timeout
 		await _check(main, slug, "march_on_map", dev)

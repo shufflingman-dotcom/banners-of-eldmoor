@@ -4,11 +4,13 @@ extends Control
 ## (Build your army, Manage your resources, Build defences, Attack). Tapping one
 ## jumps to its step; Next walks them in that order, ending on End Turn. Each step
 ## has a strip of the player's provinces to pick from, big thumb-sized buttons,
-## and Back / Next. "Map" hides the guide for free play on the map; the Turn Menu
+## and Back / Next. The Scouts' Report (who leads in land, army and resources) is
+## a smaller button on the menu, outside the Next walk. "Map" hides the guide for free play on the map; the Turn Menu
 ## button on the map brings it back.
 
 const STEPS := [
 	{"key": "menu", "title": "Your turn", "hint": ""},
+	{"key": "scouts", "title": "Scouts' Report", "hint": ""},
 	{"key": "hire", "title": "Build your army",
 		"hint": "Pick a province, then choose how many soldiers to raise there. They cost gold, and come from that land's people.", "help": "army"},
 	{"key": "resources", "title": "Manage your resources",
@@ -103,7 +105,7 @@ func _ready() -> void:
 
 # ------------------------------------------------------------ navigation
 
-## The step number for a key ("menu", "hire", "resources", "build", "march", "end").
+## The step number for a key ("menu", "scouts", "hire", "resources", "build", "march", "end").
 static func step_of(key: String) -> int:
 	for i in STEPS.size():
 		if STEPS[i]["key"] == key:
@@ -111,7 +113,10 @@ static func step_of(key: String) -> int:
 	return 0
 
 
-func open(at := 0) -> void:
+## Opens at a step: its index, or its key (e.g. "march").
+func open(at = 0) -> void:
+	if at is String:
+		at = step_of(at)
 	step = clampi(at, 0, STEPS.size() - 1)
 	if step == 0:
 		picked.clear()
@@ -123,13 +128,19 @@ func next() -> void:
 	if step == STEPS.size() - 1:
 		gs._request_end_turn()
 		return
-	step += 1
+	var key: String = STEPS[step]["key"]
+	step = step_of("hire") if key == "menu" or key == "scouts" else step + 1
 	refresh()
 
 
-## Back a step; from the first step, back out to the map.
+## Back a step (the first job and the Scouts' Report go back to the menu);
+## from the menu, back out to the map.
 func back() -> void:
-	if step > 0:
+	var key: String = STEPS[step]["key"]
+	if key == "hire" or key == "scouts":
+		step = 0
+		refresh()
+	elif step > 0:
 		step -= 1
 		refresh()
 	else:
@@ -155,7 +166,9 @@ func refresh() -> void:
 	var s: Dictionary = STEPS[step]
 	var lord: Dictionary = Game.lords[Game.current]
 	_title.text = s["title"] if s["key"] != "menu" else "Your turn, Lord %s" % lord["name"]
-	var where := "Step %d of %d" % [step, STEPS.size() - 2] if step > 0 and step < STEPS.size() - 1 else Game.season_name()
+	var first := step_of("hire")
+	var jobs := step_of("end") - first
+	var where := "Step %d of %d" % [step - first + 1, jobs] if step >= first and step < first + jobs else Game.season_name()
 	_sub.text = "%s · %s gold (+%s a season)" % [where, UIKit.num(lord["gold"]), UIKit.num(HelpBook.taxes_per_season(Game.current))]
 	_next_btn.text = "End Turn" if step == STEPS.size() - 1 else ("Start ›" if step == 0 else "Next ›")
 	for c in _strip.get_children():
@@ -170,6 +183,11 @@ func refresh() -> void:
 	if key == "end":
 		_strip_scroll.visible = false
 		_fill_end()
+		return
+	if key == "scouts":
+		_strip_scroll.visible = false
+		ScoutsReport.fill(_body, gs)
+		_body_scroll.scroll_vertical = 0
 		return
 	_strip_scroll.visible = true
 	_hint = UIKit.label(s["hint"], 16, UIKit.WOOD)
@@ -312,8 +330,13 @@ func _fill_menu() -> void:
 
 
 ## Hook for smaller extra buttons on the menu (e.g. the Scouts' Report).
-func extra_menu_buttons(_row: HBoxContainer) -> void:
-	pass
+func extra_menu_buttons(row: HBoxContainer) -> void:
+	var sc := UIKit.button("Scouts' Report", func():
+		Sound.play("select", 0.05)
+		open(step_of("scouts")), 200, BTN_H - 4)
+	sc.name = "MenuScouts"
+	sc.tooltip_text = "Who leads in land, army and resources"
+	row.add_child(sc)
 
 
 ## tier 0 = small phone, 1 = big phone, 2 = tablet / desktop.

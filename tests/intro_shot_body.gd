@@ -56,7 +56,7 @@ func _run() -> void:
 	_check("not shown again", not IntroReveal.wanted(Game.lords[0]))
 	for c in gs.modal_layer.get_children():
 		c.queue_free()
-	gs.open_guide(1)
+	gs.open_guide("build")
 	await _snap("4_guide_build")
 	gs.close_guide()
 	await create_timer(0.3).timeout
