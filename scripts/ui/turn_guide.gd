@@ -9,7 +9,7 @@ const STEPS := [
 	{"key": "hire", "title": "Hire troops",
 		"hint": "Pick a province, then choose how many soldiers to raise there. They cost gold, and come from that land's people.", "help": "army"},
 	{"key": "build", "title": "Build defences",
-		"hint": "Castles make a land safer and richer. Building one costs gold from your treasury plus wood, stone and iron stored in that land: forests cut wood, hills and mountains dig stone and iron.", "help": "build"},
+		"hint": "Castles make a land safer and richer. Building one costs gold from your treasury plus wood, stone and iron stored in that land: forests cut wood, hills and mountains dig stone and iron. Anything missing can be bought from merchants.", "help": "build"},
 	{"key": "march", "title": "Attack or march",
 		"hint": "Pick an army, then tap the land you want to attack, here or on the map."},
 	{"key": "end", "title": "End your turn",

@@ -115,6 +115,7 @@ static func _goods() -> Array:
 		out.append("• %s: %s" % [d["name"], ", ".join(bits)])
 	out.append("Food grows most in autumn (x1.5), well in summer (x1.2), a little less in spring (x0.9), and hardly at all in winter (x0.3).")
 	out.append("Goods stay in the land that made them. Wood, stone and iron are spent where you build or hire, so build stone castles in the hills and mountains, and hire iron-hungry troops there.")
+	out.append("A land that lacks building materials can buy them from merchants when it builds: %s. That is dearer than what Sell pays, so your own goods are always worth more." % _buy_prices())
 	out.append("Food: every soldier and every person eats each season. A hungry land is fed from your other lands' stores, but if the whole realm runs out there is famine. Sell only the food you can spare.")
 	return out
 
@@ -128,6 +129,7 @@ static func _build() -> Array:
 		var c: Dictionary = Data.CASTLES[i]
 		out.append("• %s: %s" % [c["name"], cost_text(c)])
 	out.append("The gold comes from your treasury. The wood, stone and iron must be stored in that land itself.")
+	out.append("Short of wood, stone or iron? Merchants sell it: %s. Press Buy & Build and the missing materials are bought for you. Making your own is cheaper, so buy only what you lack." % _buy_prices())
 	var defs := []
 	for i in range(1, Data.CASTLES.size()):
 		defs.append("x%.2f" % Data.CASTLES[i]["def"])
@@ -148,6 +150,14 @@ static func _army() -> Array:
 		"• Every soldier eats each season, so a big army needs full granaries.",
 		"Spears beat cavalry, cavalry rides down archers, and archers shoot before the melee starts.",
 	]
+
+
+## "wood 5, stone 7, iron 10 gold each".
+static func _buy_prices() -> String:
+	var bits := []
+	for r in Data.BUY_PRICE:
+		bits.append("%s %d" % [r, Data.BUY_PRICE[r]])
+	return ", ".join(bits) + " gold each"
 
 
 ## "600 gold, 300 wood" for a castle level.

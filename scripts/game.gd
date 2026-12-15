@@ -524,6 +524,47 @@ func can_build(p: Dictionary) -> bool:
 	return lords[p["owner"]]["gold"] >= c["gold"] and p["wood"] >= c["wood"] and p["stone"] >= c["stone"] and p["iron"] >= c["iron"]
 
 
+## Wood, stone and iron this land still lacks for its next castle level (resource -> amount).
+func build_shortfall(p: Dictionary) -> Dictionary:
+	var out := {}
+	if p["castle"] >= Data.CASTLES.size() - 1:
+		return out
+	var c: Dictionary = Data.CASTLES[p["castle"] + 1]
+	for r in Data.BUY_PRICE:
+		if c[r] > p[r]:
+			out[r] = c[r] - p[r]
+	return out
+
+
+## Gold to buy the missing materials for the next castle level from merchants.
+func shortfall_cost(p: Dictionary) -> int:
+	var short := build_shortfall(p)
+	var g := 0
+	for r in short:
+		g += short[r] * Data.BUY_PRICE[r]
+	return g
+
+
+## True if the lord can afford the castle once the missing materials are bought.
+func can_build_buying(p: Dictionary) -> bool:
+	if p["castle"] >= Data.CASTLES.size() - 1 or p.has("siege"):
+		return false
+	var c: Dictionary = Data.CASTLES[p["castle"] + 1]
+	return lords[p["owner"]]["gold"] >= c["gold"] + shortfall_cost(p)
+
+
+## Buys whatever wood, stone and iron is missing, then builds the next castle level.
+func build_buying(p: Dictionary) -> bool:
+	if not can_build_buying(p):
+		return false
+	var short := build_shortfall(p)
+	var cost := shortfall_cost(p)
+	lords[p["owner"]]["gold"] -= cost
+	for r in short:
+		p[r] += short[r]
+	return build(p)
+
+
 func build(p: Dictionary) -> bool:
 	if not can_build(p):
 		return false

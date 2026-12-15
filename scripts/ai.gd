@@ -174,10 +174,10 @@ static func _sell_surplus(lord_id: int, owned: Array) -> void:
 static func _build(lord_id: int, owned: Array) -> void:
 	var lord: Dictionary = Game.lords[lord_id]
 	var cap: Dictionary = Game.provinces[lord["capital"]]
-	if cap["owner"] == lord_id and Game.can_build(cap):
+	if cap["owner"] == lord_id and Game.can_build_buying(cap):
 		var nx: Dictionary = Data.CASTLES[cap["castle"] + 1]
-		if lord["gold"] > nx["gold"] + 120 * Data.SCALE:
-			Game.build(cap)
+		if lord["gold"] > nx["gold"] + Game.shortfall_cost(cap) + 120 * Data.SCALE:
+			Game.build_buying(cap)
 	# Fortify the most valuable threatened border provinces.
 	var exposed := owned.filter(func(p): return p["castle"] < 2 and _threat(p) > _garrison(p) * 0.8 and _threat(p) > 40 * Data.SCALE)
 	exposed.sort_custom(func(a, b): return a["pop"] > b["pop"])
@@ -187,11 +187,12 @@ static func _build(lord_id: int, owned: Array) -> void:
 		rest.sort_custom(func(a, b): return a["pop"] > b["pop"])
 		exposed.append_array(rest.slice(0, 3))
 	for p in exposed.slice(0, 5):
-		if not Game.can_build(p):
+		if not Game.can_build_buying(p):
 			continue
+		# Missing wood or stone is bought from merchants, but only with gold to spare.
 		var nx: Dictionary = Data.CASTLES[p["castle"] + 1]
-		if lord["gold"] > nx["gold"] + 80 * Data.SCALE:
-			Game.build(p)
+		if lord["gold"] > nx["gold"] + Game.shortfall_cost(p) * 2 + 80 * Data.SCALE:
+			Game.build_buying(p)
 
 
 ## Gold value of each unit's battle strength; used to pick efficient troops.
