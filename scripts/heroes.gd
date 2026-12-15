@@ -4,6 +4,12 @@ class_name Heroes
 ##   {key, lord, prov, level, xp, alive, skills: [skill ids], picks: [[id, id], ...]}
 ## Heroes learn a skill at each new level. "picks" are choices still waiting for a
 ## human player (two skills offered); AI heroes take one straight away.
+## Each race has one signature hero (Red Queen, Green Wizard, Evil Evilina, the
+## Hydra, the Pale King) who starts with every lord of that race, can't be hired,
+## and comes back to the capital SIGNATURE_RETURN seasons after falling
+## (hero dict then has alive=false and "back_in" > 0).
+
+const SIGNATURE_RETURN := 3
 
 static var _data: Dictionary = {}
 
@@ -29,6 +35,35 @@ static func faction_of(key: String) -> String:
 			if h["key"] == key:
 				return fid
 	return ""
+
+
+static func is_signature(key: String) -> bool:
+	return bool(def(key).get("signature", false))
+
+
+## Key of a race's signature hero, or "".
+static func signature_key(fid: String) -> String:
+	for h in data()["heroes"].get(fid, []):
+		if h.get("signature", false):
+			return h["key"]
+	return ""
+
+
+## Portrait (assets/heroes/<key>.jpg/png/webp) or round map token
+## (<key>_token.png), or null until Ollie's painting arrives.
+static var _tex_cache := {}
+
+
+static func art(key: String, token := false) -> Texture2D:
+	var name := key + ("_token" if token else "")
+	if not _tex_cache.has(name):
+		_tex_cache[name] = null
+		for ext in ["png", "jpg", "webp"]:
+			var path := "res://assets/heroes/%s.%s" % [name, ext]
+			if ResourceLoader.exists(path):
+				_tex_cache[name] = load(path)
+				break
+	return _tex_cache[name]
 
 
 static func trait_info(key: String) -> Dictionary:
@@ -86,9 +121,42 @@ static func taken(key: String) -> bool:
 
 
 static func available_for(lord_id: int) -> Array:
-	## Hero definitions of this lord's race that nobody currently has.
+	## Hero definitions of this lord's race that nobody currently has and that
+	## can be hired (signature heroes come on their own).
 	var fid: String = Game.lords[lord_id]["faction"]
-	return data()["heroes"][fid].filter(func(h): return not taken(h["key"]))
+	## Outside the campaign only the signature heroes exist, so nobody is for hire.
+	var campaign := not Game.campaign.is_empty()
+	return data()["heroes"][fid].filter(func(h): return not taken(h["key"]) and not h.get("signature", false) \
+		and (campaign or not h.get("campaign_only", false)))
+
+
+## Index of this lord's signature hero in Game.heroes (alive or recovering), or -1.
+static func signature_of(lord_id: int) -> int:
+	var key := signature_key(Game.lords[lord_id]["faction"])
+	for i in Game.heroes.size():
+		if Game.heroes[i]["key"] == key and Game.heroes[i]["lord"] == lord_id:
+			return i
+	return -1
+
+
+## Gives a lord its race's signature hero if it has none (new games, old saves).
+static func ensure_signature(lord_id: int) -> int:
+	var key := signature_key(Game.lords[lord_id]["faction"])
+	if key == "" or signature_of(lord_id) >= 0 or taken(key):
+		return -1
+	var dest := _free_home(lord_id)
+	return spawn(key, lord_id, dest) if dest >= 0 else -1
+
+
+## The lord's capital if they hold it and no hero stands there, else any free land.
+static func _free_home(lord_id: int) -> int:
+	var cap: int = Game.lords[lord_id]["capital"]
+	if cap >= 0 and Game.provinces[cap]["owner"] == lord_id and at(cap) == -1:
+		return cap
+	for p in Game.lord_provinces(lord_id):
+		if at(p["id"]) == -1:
+			return p["id"]
+	return -1
 
 
 static func hire_cost(lord_id: int) -> int:
@@ -180,7 +248,8 @@ static func skill_offer(idx: int) -> Array:
 	var known: Array = h.get("skills", []).duplicate()
 	for pk in h.get("picks", []):
 		known.append_array(pk)
-	var pool: Array = data()["skills"].keys().filter(func(s): return not s in known)
+	var never: Array = def(h["key"]).get("no_skills", [])
+	var pool: Array = data()["skills"].keys().filter(func(s): return not s in known and not s in never)
 	pool.shuffle()
 	return pool.slice(0, 2)
 
@@ -212,6 +281,13 @@ static func kill(idx: int, why: String) -> void:
 	var h: Dictionary = Game.heroes[idx]
 	h["alive"] = false
 	h["picks"] = []
+	if is_signature(h["key"]) and not why.begins_with("is lost with the fall"):
+		# Signature heroes are only wounded: they return to the capital later.
+		h["back_in"] = SIGNATURE_RETURN
+		if not Game.lords[h["lord"]]["ai"]:
+			Game.chronicle.append("%s %s They will return to your capital in %d seasons." % [def(h["key"])["name"], why.replace("fell", "was struck down").replace("was slain", "was struck down"), SIGNATURE_RETURN])
+		return
+	h.erase("back_in")
 	if Game.lords[h["lord"]]["ai"] or h["level"] < 2:
 		Game.chronicle.append("%s %s" % [def(h["key"])["name"], why])
 	else:
@@ -248,6 +324,18 @@ static func battle_mult(idx: int, role: String, ranged_volley: bool, attacking: 
 				m += 0.15
 		"steward":
 			m += 0.0
+		"sovereign":
+			m += 0.1
+		"archmage":
+			m += 0.3 if ranged_volley else 0.1
+		"witch":
+			if attacking:
+				m += 0.15
+		"beast":
+			if not ranged_volley and role in ["melee", "pike", "elite"]:
+				m += 0.3
+		"dread":
+			m += 0.25 if Game.is_winter() else 0.1
 	return m
 
 
@@ -255,7 +343,8 @@ static func battle_mult(idx: int, role: String, ranged_volley: bool, attacking: 
 static func defence_mult(idx: int) -> float:
 	if idx < 0:
 		return 1.0
-	var m := 1.25 if def(Game.heroes[idx]["key"])["trait"] == "warden" else 1.0
+	var tr: String = def(Game.heroes[idx]["key"])["trait"]
+	var m := 1.25 if tr == "warden" else (1.05 if tr == "sovereign" else 1.0)
 	if has_skill(idx, "shieldwall"):
 		m += 0.15
 	return m
@@ -263,13 +352,23 @@ static func defence_mult(idx: int) -> float:
 
 ## How much a castle's walls still count against this attacking hero.
 static func wall_mult(idx: int) -> float:
-	return 0.8 if has_skill(idx, "siegebreaker") else 1.0
+	var m := 0.8 if has_skill(idx, "siegebreaker") else 1.0
+	if idx >= 0 and def(Game.heroes[idx]["key"])["trait"] == "witch":
+		m *= 0.75
+	return m
+
+
+## True if this hero's army never gets snowbound (Pathfinder skill, the Pale King).
+static func never_snowbound(idx: int) -> bool:
+	return idx >= 0 and (has_skill(idx, "pathfinder") or def(Game.heroes[idx]["key"])["trait"] == "dread")
 
 
 ## Chance of dying scaled by the hero's skills.
 static func _death_roll(idx: int, chance: float) -> bool:
 	if has_skill(idx, "ironhide"):
 		chance *= 0.5
+	if def(Game.heroes[idx]["key"])["trait"] == "beast":
+		chance *= 0.25  # it regrows its heads
 	return randf() < chance
 
 
@@ -343,6 +442,7 @@ static func _refuge(lord_id: int, from_id: int) -> int:
 # ------------------------------------------------------------ turns
 
 static func start_turn(lord_id: int) -> void:
+	_signature_return(lord_id)
 	for i in of_lord(lord_id):
 		var h: Dictionary = Game.heroes[i]
 		var p: Dictionary = Game.provinces[h["prov"]]
@@ -364,6 +464,34 @@ static func start_turn(lord_id: int) -> void:
 			for pk in h.get("picks", []):
 				h["skills"].append(_ai_choice(h, pk))
 			h["picks"] = []
+
+
+## A fallen signature hero counts down and then rejoins at the capital.
+static func _signature_return(lord_id: int) -> void:
+	var i := signature_of(lord_id)
+	if i < 0 or Game.heroes[i]["alive"] or int(Game.heroes[i].get("back_in", 0)) <= 0:
+		return
+	var h: Dictionary = Game.heroes[i]
+	h["back_in"] = int(h["back_in"]) - 1
+	if h["back_in"] > 0:
+		return
+	var dest := _free_home(lord_id)
+	if dest < 0:
+		h["back_in"] = 1  # no free land yet: try again next season
+		return
+	h.erase("back_in")
+	h["alive"] = true
+	h["prov"] = dest
+	if not Game.lords[lord_id]["ai"]:
+		Game.chronicle.append("%s has recovered and returns to %s!" % [def(h["key"])["name"], Game.provinces[dest]["name"]])
+
+
+## Seasons until a fallen signature hero returns, or 0.
+static func recovering(lord_id: int) -> int:
+	var i := signature_of(lord_id)
+	if i < 0 or Game.heroes[i]["alive"]:
+		return 0
+	return int(Game.heroes[i].get("back_in", 0))
 
 
 static func ai_turn(lord_id: int) -> void:

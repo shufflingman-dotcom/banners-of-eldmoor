@@ -130,9 +130,8 @@ func new_game(config: Array, diff: int, opts := {}) -> void:
 	note_lands()
 	if not opts.get("no_start_heroes", false):
 		for l in lords:
-			var avail := Heroes.available_for(l["id"])
-			if not avail.is_empty():
-				Heroes.spawn(avail[0]["key"], l["id"], l["capital"])
+			# Every army starts led by its race's signature hero.
+			Heroes.ensure_signature(l["id"])
 	randomize()
 	current = 0
 	in_game = true
@@ -381,7 +380,7 @@ func is_winter() -> bool:
 ## True if an army marching now (led by `hero`, or -1) gets snowbound: in winter
 ## it can't march again next season. Pathfinder heroes know the passes.
 func snow_stops(hero := -1) -> bool:
-	return is_winter() and not Heroes.has_skill(hero, "pathfinder")
+	return is_winter() and not Heroes.never_snowbound(hero)
 
 
 func food_upkeep(army: Dictionary) -> float:
@@ -977,6 +976,8 @@ func load_game() -> bool:
 			h[k] = int(h[k])
 		h["skills"] = Array(h.get("skills", []))
 		h["picks"] = Array(h.get("picks", []))
+		if h.has("back_in"):
+			h["back_in"] = int(h["back_in"])
 		heroes.append(h)
 	# Heroes from saves made before skills existed learn the ones their level earned.
 	for i in heroes.size():
@@ -1008,6 +1009,11 @@ func load_game() -> bool:
 	if showdown < 0 or showdown >= lords.size():
 		showdown = -1
 		_update_showdown(true)  # old saves: pick up a leader already over the line, quietly
+	# Saves from before signature heroes: every living lord gets their race's leader.
+	if campaign.is_empty():
+		for l in lords:
+			if l["alive"]:
+				Heroes.ensure_signature(l["id"])
 	winner = -1
 	chronicle.clear()
 	in_game = true

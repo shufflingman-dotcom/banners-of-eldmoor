@@ -50,6 +50,9 @@ static func _pick_province(e: Dictionary, lord_id: int) -> int:
 		return -2
 	if Game.year < int(e.get("min_year", 0)):
 		return -2
+	# A wandering champion only comes when a hero could actually join.
+	if e["id"] == "champion" and Heroes.available_for(lord_id).is_empty():
+		return -2
 	if e["scope"] == "realm":
 		return -1
 	var lord: Dictionary = Game.lords[lord_id]

@@ -32,12 +32,37 @@ func _run() -> void:
 				Events.choose(e, 0, prov, i)
 		game.provinces[game.lords[0]["capital"]]["owner"] = 0
 	print("events fired: ", Events.data()["events"].size(), " pending for human: ", game.pending_events.size())
-	# Hiring.
-	var h0: int = Heroes.of_lord(0)[0]
-	game.heroes[h0]["prov"] = game.provinces[game.lords[0]["capital"]]["neighbors"].filter(func(n): return game.provinces[n]["owner"] == 0)[0]
+	# Signature heroes: each lord starts with their race's leader; nobody else is for hire.
+	for l in game.lords:
+		var si: int = Heroes.signature_of(l["id"])
+		_check(si >= 0 and game.heroes[si]["key"] == Heroes.signature_key(l["faction"]), "%s starts with its signature hero" % l["faction"])
+		_check(si >= 0 and game.heroes[si]["prov"] == l["capital"], "%s hero starts at the capital" % l["faction"])
 	game.lords[0]["gold"] = 100000
-	_check(Heroes.can_hire(0), "can hire a hero at the capital")
-	_check(Heroes.hire(0, Heroes.available_for(0)[0]["key"]) >= 0, "hire works")
+	_check(not Heroes.can_hire(0) and Heroes.available_for(0).is_empty(), "no extra heroes for hire outside the campaign")
+	_check(Heroes.join_free(0, game.lords[0]["capital"]) == "", "no wandering heroes outside the campaign")
+	_check(not Heroes.skill_offer(Heroes.signature_of(3)).has("healer"), "the Hydra is never offered Field Surgeon")
+	# A fallen signature hero returns to the capital after 3 seasons.
+	var sig: int = Heroes.signature_of(0)
+	Heroes.kill(sig, "fell in a test.")
+	_check(not game.heroes[sig]["alive"] and Heroes.recovering(0) == 3, "signature hero is wounded, not lost")
+	for k in 3:
+		Heroes.start_turn(0)
+	_check(game.heroes[sig]["alive"] and game.heroes[sig]["prov"] == game.lords[0]["capital"], "signature hero returns to the capital")
+	_check(game.save_game() and game.load_game() and Heroes.signature_of(0) == sig, "signature hero survives save/load")
+	# Old saves (no signature heroes) get them on load.
+	game.heroes.clear()
+	Heroes.spawn("edric", 0, game.lords[0]["capital"])
+	_check(game.save_game() and game.load_game(), "old-style save loads")
+	_check(Heroes.signature_of(0) >= 0 and Heroes.signature_of(4) >= 0, "old save gains signature heroes")
+	_check(Heroes.at(game.lords[0]["capital"]) >= 0, "old hero kept")
+	# Traits.
+	var hy: int = Heroes.signature_of(3)
+	_check(Heroes.battle_mult(hy, "melee", false, true) > Heroes.battle_mult(hy, "ranged", true, true), "Hydra boosts melee")
+	_check(Heroes.wall_mult(Heroes.signature_of(2)) < 1.0, "Evilina curses walls")
+	_check(Heroes.never_snowbound(Heroes.signature_of(4)), "Pale King is never snowbound")
+	_check(Heroes.defence_mult(Heroes.signature_of(0)) > 1.0, "Red Queen toughens defenders")
+	var h0: int = Heroes.signature_of(0)
+	game.heroes[h0]["prov"] = game.lords[0]["capital"]
 	# Hero follows army and gets xp in battle.
 	var cap: Dictionary = game.provinces[game.lords[0]["capital"]]
 	cap["army"] = {"knights": 800, "swordsmen": 2000}

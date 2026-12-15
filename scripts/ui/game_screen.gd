@@ -1079,13 +1079,25 @@ func _show_heroes() -> void:
 	var m := _modal("Heroes of %s" % lord["house"], 700)
 	var v: VBoxContainer = m[1]
 	var mine := Heroes.of_lord(lord["id"])
-	if mine.is_empty():
+	var back := Heroes.recovering(lord["id"])
+	if back > 0:
+		var sd: Dictionary = Heroes.def(Game.heroes[Heroes.signature_of(lord["id"])]["key"])
+		v.add_child(UIKit.label("%s is recovering from wounds and returns to your capital in %d season%s." % [sd["name"], back, "" if back == 1 else "s"], 17, UIKit.ACCENT))
+	elif mine.is_empty():
 		v.add_child(UIKit.label("No heroes ride under your banner.", 18, UIKit.WOOD))
 	for idx in mine:
 		var h: Dictionary = Game.heroes[idx]
 		var d := Heroes.def(h["key"])
 		var row := HBoxContainer.new()
 		v.add_child(row)
+		var pic := Heroes.art(h["key"])
+		if pic != null:
+			var tr := TextureRect.new()
+			tr.texture = pic
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			tr.custom_minimum_size = Vector2(72, 72)
+			row.add_child(tr)
 		var col := VBoxContainer.new()
 		col.add_theme_constant_override("separation", 0)
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1113,7 +1125,7 @@ func _show_heroes() -> void:
 			selected = h["prov"]
 			map_view.focus_on(h["prov"])
 			_dirty = true, 90, 48))
-	var how := UIKit.label("Every hero gives their army +5% per level. Battles earn renown (most for beating a rival lord's army), and each new level teaches a skill. A fallen hero is gone for good, so keep your veterans alive.", 14, UIKit.WOOD)
+	var how := UIKit.label("Every hero gives their army +5% per level. Battles earn renown (most for beating a rival lord's army), and each new level teaches a skill. A fallen hero is gone for good, so keep your veterans alive." if not Game.campaign.is_empty() else "Every army is led by its race's own hero. Their level adds +5%% per level to the troops they lead, battles earn renown (most for beating a rival lord's army), and each new level teaches a skill. If they fall, they are only wounded and return to your capital %d seasons later." % Heroes.SIGNATURE_RETURN, 14, UIKit.WOOD)
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	how.custom_minimum_size = Vector2(560, 0)
 	v.add_child(how)

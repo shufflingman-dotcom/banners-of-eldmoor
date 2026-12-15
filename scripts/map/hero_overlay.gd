@@ -27,12 +27,23 @@ func _draw() -> void:
 		var col: Color = Game.lords[h["lord"]]["color"]
 		draw_circle(c, 11 * s * pulse, Color(0.12, 0.08, 0.05, 0.85))
 		draw_arc(c, 11 * s * pulse, 0, TAU, 24, col, 2.5 * s)
-		var pts := PackedVector2Array()
-		for i in 10:
-			var r := (8.0 if i % 2 == 0 else 3.6) * s
-			var a := -PI / 2 + i * PI / 5
-			pts.append(c + Vector2(cos(a), sin(a)) * r)
-		draw_colored_polygon(pts, Color(1, 0.84, 0.25))
+		var tok := Heroes.art(h["key"], true)
+		if tok != null:
+			# Ollie's painted round token replaces the star once it exists.
+			var r := 10.0 * s * pulse
+			draw_texture_rect(tok, Rect2(c - Vector2(r, r), Vector2(r, r) * 2), false)
+			draw_arc(c, r, 0, TAU, 24, col, 2.5 * s)
+		else:
+			_star(c, s)
 		var fs := int(11 * s)
 		draw_string_outline(font, c + Vector2(7, 12) * s, str(h["level"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(0, 0, 0, 0.9))
 		draw_string(font, c + Vector2(7, 12) * s, str(h["level"]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.95, 0.75))
+
+
+func _star(c: Vector2, s: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 10:
+		var r := (8.0 if i % 2 == 0 else 3.6) * s
+		var a := -PI / 2 + i * PI / 5
+		pts.append(c + Vector2(cos(a), sin(a)) * r)
+	draw_colored_polygon(pts, Color(1, 0.84, 0.25))
