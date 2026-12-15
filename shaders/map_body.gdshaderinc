@@ -19,6 +19,10 @@ uniform float zoom = 1.0;
 // Part of the map this sprite shows (x, y, w, h in map UV). The close-up pieces of the painting
 // (HiResLayer) each show one part; the whole-map sprite keeps the default.
 uniform vec4 uv_rect = vec4(0.0, 0.0, 1.0, 1.0);
+// Seasons (MapView eases these when the season turns): snow 0..1 dusts the land white in
+// winter; season_tint warms autumn and cools winter. No extra textures.
+uniform float snow = 0.0;
+uniform vec3 season_tint = vec3(1.0);
 #ifdef MAP_GROUND
 // Close-up ground: seamless painted tiles chosen by each province's terrain (terrain_pal r = index / 8).
 uniform sampler2D terrain_pal : filter_nearest;
@@ -173,6 +177,15 @@ void fragment() {
 		vec3 wn3 = texture(noise_map, P / 420.0).rgb;
 		vec2 wn = wn3.rg;      // wash edge wander (cells ~13 units)
 		float bloom = wn3.b;   // big uneven blooms (~100 units)
+		if (snow > 0.0) {
+			// Snow lies under the realm wash, so kingdoms still read. It settles first on bright,
+			// high ground and in big uneven drifts; the painting's own shading shows through.
+			float sg = dot(col, vec3(0.3, 0.55, 0.15));
+			float drift = bloom * 0.85 + sg * 0.45 + (wn.g - 0.5) * 0.12;
+			float cover = snow * smoothstep(0.30, 0.62, drift);
+			vec3 snow_c = vec3(0.92, 0.94, 0.99) * (0.86 + 0.22 * sg);
+			col = mix(col, snow_c, cover * 0.8);
+		}
 		float gs = clamp(2.0 / zoom, 0.25, 1.0);
 		vec4 wpal = pal;
 		float wa = da;
@@ -260,7 +273,7 @@ void fragment() {
 			col = mix(col, mix(vec3(1.0, 0.85, 0.25), vec3(1.0), pulse * 0.5), outline);
 		}
 	}
-	col = mix(water, col, land) * light;
+	col = mix(water, col, land) * light * season_tint;
 	// Gentle vignette so the eye settles on the middle of the map.
 	vec2 q = SCREEN_UV - 0.5;
 	col *= 1.0 - 0.28 * dot(q, q);

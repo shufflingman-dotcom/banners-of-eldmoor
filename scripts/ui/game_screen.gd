@@ -380,6 +380,12 @@ func _fill_card() -> void:
 		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hl.custom_minimum_size = Vector2(340, 0)
 		card_box.add_child(hl)
+		var sk := Heroes.skills_text(Game.heroes[hero])
+		if sk != "":
+			var sl := UIKit.label("Skills: " + sk, 14, UIKit.WOOD)
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sl.custom_minimum_size = Vector2(340, 0)
+			card_box.add_child(sl)
 	var army: Dictionary = p["army"]
 	if Battle.total(army) == 0:
 		card_box.add_child(UIKit.label("No soldiers here." if p["owner"] >= 0 else "Unguarded.", 16, UIKit.WOOD))
@@ -397,7 +403,10 @@ func _fill_card() -> void:
 			flow.add_child(cell)
 		card_box.add_child(flow)
 		if mine and p["moved"]:
-			card_box.add_child(UIKit.label("These troops have marched this season.", 14, UIKit.WOOD))
+			var ml := UIKit.label(_moved_text(p), 14, UIKit.WOOD)
+			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ml.custom_minimum_size = Vector2(340, 0)
+			card_box.add_child(ml)
 	if mine and _peek.is_empty():
 		var row := HBoxContainer.new()
 		card_box.add_child(row)
@@ -407,6 +416,14 @@ func _fill_card() -> void:
 		var mv := UIKit.button("March", _start_move, 90)
 		mv.disabled = p["moved"] or Battle.total(army) == 0
 		row.add_child(mv)
+
+
+func _moved_text(p: Dictionary) -> String:
+	if p.get("snowbound", false):
+		return "❄ These troops marched through the winter snow. They are snowbound and cannot march next season."
+	if p.get("snow_rest", false):
+		return "❄ Snowbound: these troops are still digging out of the winter snow. They can march again next season."
+	return "These troops have marched this season."
 
 
 # ------------------------------------------------------------ map interaction
@@ -686,6 +703,11 @@ func _show_move_dialog(target: int) -> void:
 	if hostile:
 		var dm := Battle.total(dst["army"])
 		v.add_child(UIKit.label("Held by %s with about %d defenders%s." % [Game.owner_name(dst["owner"]), dm if dm > 0 else int(dst["pop"] / 8.0), "" if dst["castle"] == 0 else " behind a " + Data.CASTLES[dst["castle"]]["name"]], 16, UIKit.WOOD))
+	if Game.is_winter():
+		var wl := UIKit.label("❄ Winter: troops who march now are snowbound and cannot march again next season (unless a Pathfinder hero leads them).", 15, UIKit.ACCENT)
+		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		wl.custom_minimum_size = Vector2(520, 0)
+		v.add_child(wl)
 	var counters := {}
 	var hero_go := [0]
 	# The big button comes first, so nobody has to scroll to find it: every soldier
@@ -747,7 +769,8 @@ func _run_battle(b: Battle) -> void:
 		_dirty = true
 		Game.chronicle.clear()
 		_check_game_over()
-		_resume_guide_march())
+		_resume_guide_march()
+		_show_hero_picks())
 
 
 func _show_heroes() -> void:
@@ -767,18 +790,32 @@ func _show_heroes() -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(col)
 		col.add_child(UIKit.label("%s, %s" % [d["name"], d["title"]], 19))
-		var lv: Array = Heroes.data()["levels"]
-		var next_txt := "max level" if h["level"] >= lv.size() else "%d/%d renown" % [h["xp"], int(lv[h["level"]])]
-		var info := UIKit.label("Level %d (%s) · %s: %s · at %s" % [h["level"], next_txt, Heroes.trait_info(h["key"])["name"], Heroes.trait_info(h["key"])["desc"], Game.provinces[h["prov"]]["name"]], 13, UIKit.WOOD)
+		var to_next := Heroes.xp_to_next(h)
+		var next_txt := "top level" if to_next < 0 else "%d renown to level %d" % [to_next, h["level"] + 1]
+		col.add_child(UIKit.label("Level %d · %s" % [h["level"], next_txt], 16, UIKit.ACCENT))
+		var info := UIKit.label("%s: %s · at %s" % [Heroes.trait_info(h["key"])["name"], Heroes.trait_info(h["key"])["desc"], Game.provinces[h["prov"]]["name"]], 13, UIKit.WOOD)
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.custom_minimum_size = Vector2(520, 0)
 		col.add_child(info)
+		for sid in h.get("skills", []):
+			var si := Heroes.skill_info(sid)
+			var sl := UIKit.label("✦ %s: %s" % [si["name"], si["desc"]], 13, UIKit.INK)
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sl.custom_minimum_size = Vector2(520, 0)
+			col.add_child(sl)
+		if not h.get("picks", []).is_empty():
+			row.add_child(UIKit.button("Learn skill", func():
+				_close(m[0])
+				_show_hero_picks(), 130, 48))
 		row.add_child(UIKit.button("Find", func():
 			_close(m[0])
 			selected = h["prov"]
 			map_view.focus_on(h["prov"])
 			_dirty = true, 90, 48))
-	v.add_child(UIKit.label("Every hero gives their army +5% per level, and grows by winning battles.", 14, UIKit.WOOD))
+	var how := UIKit.label("Every hero gives their army +5% per level. Battles earn renown (most for beating a rival lord's army), and each new level teaches a skill. A fallen hero is gone for good, so keep your veterans alive.", 14, UIKit.WOOD)
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	how.custom_minimum_size = Vector2(560, 0)
+	v.add_child(how)
 	var avail := Heroes.available_for(lord["id"])
 	if mine.size() < int(Heroes.data()["max_per_lord"]) and not avail.is_empty():
 		v.add_child(UIKit.label("Summon a hero to your capital for %d gold:" % Heroes.hire_cost(lord["id"]), 18, UIKit.ACCENT))
@@ -800,6 +837,34 @@ func _show_heroes() -> void:
 		if Heroes.at(lord["capital"]) != -1:
 			v.add_child(UIKit.label("A hero is already at your capital. March them out to make room.", 14, UIKit.WOOD))
 	v.add_child(UIKit.button("Close", func(): _close(m[0])))
+
+
+## Asks the player to pick a skill for each hero who levelled up, one dialog each.
+func _show_hero_picks() -> void:
+	if Game.winner != -1 or Game.is_ai(Game.current):
+		return
+	var waiting := Heroes.pending_picks(Game.current)
+	if waiting.is_empty():
+		return
+	var idx: int = waiting[0]
+	var h: Dictionary = Game.heroes[idx]
+	var d := Heroes.def(h["key"])
+	var m := _modal("%s reached level %d!" % [d["name"], h["level"]], 620, Callable(), false)
+	var v: VBoxContainer = m[1]
+	var sub := UIKit.label("Choose a skill to learn. It stays with them for as long as they live.", 16, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.custom_minimum_size = Vector2(520, 0)
+	v.add_child(sub)
+	for sid in h["picks"][0]:
+		var si := Heroes.skill_info(sid)
+		var b := UIKit.button("%s\n%s" % [si["name"], si["desc"]], func():
+			Heroes.choose_skill(idx, sid)
+			Sound.play("hire")
+			_close(m[0])
+			_show_hero_picks(), 0, 76)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size.x = 520
+		v.add_child(b)
 
 
 ## Shows random events waiting for the current human lord, one modal each.
@@ -1028,6 +1093,7 @@ func _begin_human_turn(first: bool) -> void:
 				nl.custom_minimum_size = Vector2(500, 0)
 				v.add_child(nl)
 		v.add_child(UIKit.button("To Arms!", func(): _close(m[0])))
+	_show_hero_picks()
 
 
 func _check_game_over() -> void:

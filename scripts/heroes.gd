@@ -1,7 +1,9 @@
 class_name Heroes
 ## Named hero characters who lead armies. Definitions live in data/heroes.json;
 ## live heroes are dictionaries in Game.heroes:
-##   {key, lord, prov, level, xp, alive}
+##   {key, lord, prov, level, xp, alive, skills: [skill ids], picks: [[id, id], ...]}
+## Heroes learn a skill at each new level. "picks" are choices still waiting for a
+## human player (two skills offered); AI heroes take one straight away.
 
 static var _data: Dictionary = {}
 
@@ -35,6 +37,25 @@ static func trait_info(key: String) -> Dictionary:
 
 static func display_name(h: Dictionary) -> String:
 	return "%s (Lvl %d %s)" % [def(h["key"])["name"], h["level"], trait_info(h["key"])["name"]]
+
+
+static func skill_info(id: String) -> Dictionary:
+	return data()["skills"].get(id, {"name": id, "desc": ""})
+
+
+static func has_skill(idx: int, id: String) -> bool:
+	return idx >= 0 and id in Game.heroes[idx].get("skills", [])
+
+
+## "Veteran, Pathfinder" or "" when the hero has none yet.
+static func skills_text(h: Dictionary) -> String:
+	return ", ".join(h.get("skills", []).map(func(s): return skill_info(s)["name"]))
+
+
+## Renown still needed for the next level, or -1 at the top level.
+static func xp_to_next(h: Dictionary) -> int:
+	var lv: Array = data()["levels"]
+	return -1 if h["level"] >= lv.size() else int(lv[h["level"]]) - int(h["xp"])
 
 
 # ------------------------------------------------------------ queries
@@ -88,8 +109,12 @@ static func can_hire(lord_id: int) -> bool:
 static func spawn(key: String, lord_id: int, prov_id: int, level := 1, xp := 0) -> int:
 	if key == "" or def(key).is_empty() or taken(key):
 		return -1
-	Game.heroes.append({"key": key, "lord": lord_id, "prov": prov_id, "level": level, "xp": xp, "alive": true})
-	return Game.heroes.size() - 1
+	Game.heroes.append({"key": key, "lord": lord_id, "prov": prov_id, "level": 1, "xp": xp, "alive": true, "skills": [], "picks": []})
+	var idx := Game.heroes.size() - 1
+	# Heroes who join above level 1 (campaign rewards) learn their skills at once.
+	while Game.heroes[idx]["level"] < level:
+		_level_up(idx, false)
+	return idx
 
 
 static func hire(lord_id: int, key: String) -> int:
@@ -121,21 +146,76 @@ static func join_free(lord_id: int, prov_id: int) -> String:
 
 
 static func gain_xp(idx: int, amount: int) -> void:
-	if idx < 0:
+	if idx < 0 or amount <= 0:
 		return
 	var h: Dictionary = Game.heroes[idx]
 	h["xp"] += amount
 	var lv: Array = data()["levels"]
 	while h["level"] < lv.size() and h["xp"] >= int(lv[h["level"]]):
-		h["level"] += 1
-		if not Game.lords[h["lord"]]["ai"]:
-			Game.chronicle.append("%s has grown in renown and is now level %d!" % [def(h["key"])["name"], h["level"]])
+		_level_up(idx, true)
+
+
+static func _level_up(idx: int, announce: bool) -> void:
+	var h: Dictionary = Game.heroes[idx]
+	h["level"] += 1
+	if not h.has("skills"):
+		h["skills"] = []
+	if not h.has("picks"):
+		h["picks"] = []
+	var offer := skill_offer(idx)
+	var human: bool = not Game.lords[h["lord"]]["ai"]
+	if offer.is_empty():
+		pass
+	elif human and announce:
+		h["picks"].append(offer)
+	else:
+		h["skills"].append(_ai_choice(h, offer))
+	if human and announce:
+		Game.chronicle.append("%s has grown in renown and is now level %d!" % [def(h["key"])["name"], h["level"]])
+
+
+## Two skills the hero hasn't learned (or offered in a pick still waiting).
+static func skill_offer(idx: int) -> Array:
+	var h: Dictionary = Game.heroes[idx]
+	var known: Array = h.get("skills", []).duplicate()
+	for pk in h.get("picks", []):
+		known.append_array(pk)
+	var pool: Array = data()["skills"].keys().filter(func(s): return not s in known)
+	pool.shuffle()
+	return pool.slice(0, 2)
+
+
+static func _ai_choice(h: Dictionary, offer: Array) -> String:
+	# Rivals favour plain fighting strength, then staying alive.
+	for pref in ["veteran", "ironhide", "siegebreaker", "shieldwall", "healer", "pathfinder", "forager"]:
+		if pref in offer:
+			return pref
+	return offer[0]
+
+
+## Heroes of this lord with a skill choice waiting.
+static func pending_picks(lord_id: int) -> Array:
+	return of_lord(lord_id).filter(func(i): return not Game.heroes[i].get("picks", []).is_empty())
+
+
+static func choose_skill(idx: int, skill: String) -> void:
+	var h: Dictionary = Game.heroes[idx]
+	var picks: Array = h.get("picks", [])
+	if picks.is_empty() or not skill in picks[0]:
+		return
+	picks.pop_front()
+	h["skills"].append(skill)
+	Game.state_changed.emit()
 
 
 static func kill(idx: int, why: String) -> void:
 	var h: Dictionary = Game.heroes[idx]
 	h["alive"] = false
-	Game.chronicle.append("%s %s" % [def(h["key"])["name"], why])
+	h["picks"] = []
+	if Game.lords[h["lord"]]["ai"] or h["level"] < 2:
+		Game.chronicle.append("%s %s" % [def(h["key"])["name"], why])
+	else:
+		Game.chronicle.append("%s %s A level %d hero is lost." % [def(h["key"])["name"], why, h["level"]])
 
 
 static func lord_destroyed(lord_id: int) -> void:
@@ -151,6 +231,8 @@ static func battle_mult(idx: int, role: String, ranged_volley: bool, attacking: 
 		return 1.0
 	var h: Dictionary = Game.heroes[idx]
 	var m: float = 1.0 + 0.05 * h["level"]
+	if "veteran" in h.get("skills", []):
+		m += 0.1
 	match def(h["key"])["trait"]:
 		"warlord":
 			if not ranged_volley and role in ["melee", "pike", "elite"]:
@@ -173,7 +255,36 @@ static func battle_mult(idx: int, role: String, ranged_volley: bool, attacking: 
 static func defence_mult(idx: int) -> float:
 	if idx < 0:
 		return 1.0
-	return 1.25 if def(Game.heroes[idx]["key"])["trait"] == "warden" else 1.0
+	var m := 1.25 if def(Game.heroes[idx]["key"])["trait"] == "warden" else 1.0
+	if has_skill(idx, "shieldwall"):
+		m += 0.15
+	return m
+
+
+## How much a castle's walls still count against this attacking hero.
+static func wall_mult(idx: int) -> float:
+	return 0.8 if has_skill(idx, "siegebreaker") else 1.0
+
+
+## Chance of dying scaled by the hero's skills.
+static func _death_roll(idx: int, chance: float) -> bool:
+	if has_skill(idx, "ironhide"):
+		chance *= 0.5
+	return randf() < chance
+
+
+## Field Surgeon: a quarter of the fallen rejoin the army in `prov`.
+static func _heal(idx: int, start: Dictionary, now: Dictionary, prov: Dictionary) -> void:
+	if not has_skill(idx, "healer") or prov["owner"] != Game.heroes[idx]["lord"]:
+		return
+	var back := 0
+	for k in start:
+		var n := int((int(start[k]) - int(now.get(k, 0))) * 0.25)
+		if n > 0:
+			prov["army"][k] = prov["army"].get(k, 0) + n
+			back += n
+	if back > 0 and not Game.lords[prov["owner"]]["ai"]:
+		Game.chronicle.append("%s tends the wounded: %d soldiers return to the ranks." % [def(Game.heroes[idx]["key"])["name"], back])
 
 
 static func after_battle(b: Battle, plunder_prov: Dictionary) -> void:
@@ -185,7 +296,8 @@ static func after_battle(b: Battle, plunder_prov: Dictionary) -> void:
 		if attacker_won:
 			h["prov"] = dst_id
 			# Beating a rival lord's army earns more renown than scattering free folk.
-			gain_xp(b.att_hero, 2 if b.defender_lord >= 0 else (1 if randf() < 0.5 else 0))
+			_heal(b.att_hero, b.att_start, b.att, Game.provinces[dst_id])
+			gain_xp(b.att_hero, 3 if b.defender_lord >= 0 else 1)
 			if def(h["key"])["trait"] == "raider":
 				var loot := 20 * Data.SCALE + int(plunder_prov["pop"] * 0.15)
 				Game.lords[h["lord"]]["gold"] += loot
@@ -194,23 +306,25 @@ static func after_battle(b: Battle, plunder_prov: Dictionary) -> void:
 		else:
 			var src: Dictionary = Game.provinces[b.from_id]
 			var survivors := Battle.total(b.att)
-			if randf() < (0.15 if survivors > 0 else 0.45) or src["owner"] != h["lord"]:
+			if _death_roll(b.att_hero, 0.15 if survivors > 0 else 0.45) or src["owner"] != h["lord"]:
 				kill(b.att_hero, "fell in the attack on %s." % Game.provinces[dst_id]["name"])
 			else:
 				h["prov"] = b.from_id
+				gain_xp(b.att_hero, 1)  # a hard lesson
 	# Defending hero.
 	if b.def_hero >= 0 and Game.heroes[b.def_hero]["alive"]:
 		var h: Dictionary = Game.heroes[b.def_hero]
 		if attacker_won:
 			var refuge := _refuge(h["lord"], dst_id)
-			if refuge < 0 or randf() < 0.3:
+			if refuge < 0 or _death_roll(b.def_hero, 0.3):
 				kill(b.def_hero, "was slain defending %s." % Game.provinces[dst_id]["name"])
 			else:
 				h["prov"] = refuge
 				if not Game.lords[h["lord"]]["ai"]:
 					Game.chronicle.append("%s escaped the fall of %s and fled to %s." % [def(h["key"])["name"], Game.provinces[dst_id]["name"], Game.provinces[refuge]["name"]])
 		else:
-			gain_xp(b.def_hero, 1)
+			_heal(b.def_hero, b.def_start, b.def, Game.provinces[dst_id])
+			gain_xp(b.def_hero, 2 if b.attacker_lord >= 0 else 1)
 
 
 static func _refuge(lord_id: int, from_id: int) -> int:
@@ -243,6 +357,13 @@ static func start_turn(lord_id: int) -> void:
 		if def(h["key"])["trait"] == "steward":
 			p["food"] += (10 + 6 * h["level"]) * Data.SCALE
 			p["pop"] += 4 * h["level"] * Data.SCALE
+		if "forager" in h.get("skills", []):
+			p["food"] += 15 * Data.SCALE
+		# Rival lords' heroes never leave a choice waiting.
+		if Game.lords[lord_id]["ai"]:
+			for pk in h.get("picks", []):
+				h["skills"].append(_ai_choice(h, pk))
+			h["picks"] = []
 
 
 static func ai_turn(lord_id: int) -> void:

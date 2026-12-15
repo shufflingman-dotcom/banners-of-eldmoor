@@ -209,7 +209,6 @@ class MapLabel extends Node2D:
 	## The painted tab's swallowtail ends, as a share of its height (55 of 88 px).
 	const CAP := 0.625
 	## Transparent rows between tabs on the shared picture (keeps the small mipmaps apart).
-	const TAB_GAP := 16
 	static var _tabs := {}
 	static var _font: Font
 	var text := ""
@@ -234,39 +233,16 @@ class MapLabel extends Node2D:
 		return _tabs.get("neutral")
 
 	static func _build_tabs() -> void:
-		var imgs := {}
-		var w := 0
-		var h := 0
+		# Baked onto one page by tools/art/build_sprite_atlas.py. Never built here at run time:
+		# reading a picture back from the graphics card fails on iPhone.
 		for key in ["neutral"] + Array(Data.FACTION_ORDER):
-			var path := TAB_DIR % key
-			if not ResourceLoader.exists(path):
-				continue
-			var img: Image = (load(path) as Texture2D).get_image()
-			if img.is_compressed():
-				img.decompress()
-			img.clear_mipmaps()
-			img.convert(Image.FORMAT_RGBA8)
-			imgs[key] = img
-			w = maxi(w, img.get_width())
-			h += img.get_height() + TAB_GAP
-		if imgs.is_empty():
+			var t := MapArt.packed("labels", "label_" + key)
+			if t == null and ResourceLoader.exists(TAB_DIR % key):
+				t = load(TAB_DIR % key)
+			if t != null:
+				_tabs[key] = t
+		if _tabs.is_empty():
 			_tabs["neutral"] = null
-			return
-		var sheet := Image.create(w, h, false, Image.FORMAT_RGBA8)
-		var y := 0
-		var places := {}
-		for key in imgs:
-			var img: Image = imgs[key]
-			sheet.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(0, y))
-			places[key] = Rect2(0, y, img.get_width(), img.get_height())
-			y += img.get_height() + TAB_GAP
-		sheet.generate_mipmaps()
-		var tex := ImageTexture.create_from_image(sheet)
-		for key in places:
-			var at := AtlasTexture.new()
-			at.atlas = tex
-			at.region = places[key]
-			_tabs[key] = at
 
 	static func font() -> Font:
 		if _font == null:

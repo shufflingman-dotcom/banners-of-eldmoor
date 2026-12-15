@@ -33,6 +33,11 @@ def main() -> None:
     for f in sorted(glob.glob(os.path.join(SRC, "sprites", "*.png"))):
         im = Image.open(f).convert("RGBA")
         out = im.resize((max(1, round(im.width / 2)), max(1, round(im.height / 2))), Image.LANCZOS)
+        if os.path.basename(f).startswith("castle_") and out.width == out.height:
+            # Castles are loaded one by one with mipmaps, so they must be a power of two
+            # (iPhone draws nothing otherwise; see tools/art/pot_guard.py).
+            side = 1 << (out.width.bit_length() - 1)
+            out = out.resize((side, side), Image.LANCZOS)
         out.save(os.path.join(OUT, "sprites", os.path.basename(f)), optimize=True)
     for f in sorted(glob.glob(os.path.join(SRC, "ground", "*.png"))):
         seamless_resize(Image.open(f), GROUND_PX).save(os.path.join(OUT, "ground", os.path.basename(f)), optimize=True)
