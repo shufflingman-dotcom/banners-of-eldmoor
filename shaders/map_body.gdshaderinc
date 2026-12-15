@@ -15,6 +15,9 @@ uniform vec2 map_px = vec2(2048.0, 1280.0);
 uniform float tint = 0.22;
 uniform float time_s = 0.0;
 uniform float zoom = 1.0;
+// Part of the map this sprite shows (x, y, w, h in map UV). The close-up pieces of the painting
+// (HiResLayer) each show one part; the whole-map sprite keeps the default.
+uniform vec4 uv_rect = vec4(0.0, 0.0, 1.0, 1.0);
 #ifdef MAP_GROUND
 // Close-up ground: seamless painted tiles chosen by each province's terrain (terrain_pal r = index / 8).
 uniform sampler2D terrain_pal : filter_nearest;
@@ -60,11 +63,12 @@ vec4 ground_tile_col(int tix, vec2 g, vec2 gx, vec2 gy, float meadow) {
 #endif
 
 void fragment() {
-	vec2 P = UV * map_px;
+	vec2 MUV = uv_rect.xy + UV * uv_rect.zw;
+	vec2 P = MUV * map_px;
 	vec4 base = texture(TEXTURE, UV);
-	vec3 field = texture(field_map, UV).rgb;
-	vec2 near = texture(near_map, UV).rg;
-	int id = int(round(texture(id_map, UV).r * 255.0));
+	vec3 field = texture(field_map, MUV).rgb;
+	vec2 near = texture(near_map, MUV).rg;
+	int id = int(round(texture(id_map, MUV).r * 255.0));
 	int na = int(round(near.r * 255.0));
 	int nb = int(round(near.g * 255.0));
 	// The border value is positive on the lower-numbered region's side. Deciding the region from

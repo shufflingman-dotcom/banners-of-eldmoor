@@ -1,0 +1,2 @@
+Eldmoor painted terrain overlay kit
+8 mountain, 6 hill and 6 forest pieces, plus 4 shoreline overlays. Transparent RGBA sprites with consistent lower-centre placement. Shoreline overlays are optional highlights; place sparingly over existing coast, rotate to suit. water_sea.png is the original matching seamless 1024px open-water base from the previous map kit, included for convenience. Repeat that tile under overlays. Base world-map PNGs are separate; this ZIP does not modify them.

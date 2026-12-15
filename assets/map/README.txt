@@ -9,3 +9,8 @@ sprites/   transparent PNGs: house_1.png, house_stone_1.png, cottage_1.png, tree
 ground/    seamless tiles: ground_grass, ground_meadow, ground_forest, ground_hills, ground_rock,
            ground_marsh, ground_sand, ground_wheat, ground_crops, ground_ploughed (.png)
            Missing ones use the generated stand-ins in ground_gen/ (tools/art/ground_gen.py).
+
+Full-size painted map (2026-12-15): hd/hd_r<1-4>_c<1-8>.jpg are Ollie's 8192 x 5120 world painting
+cut into 32 pieces (lossy import, no mipmaps). HiResLayer (scripts/map/hires_layer.gd) loads only
+the pieces on screen when zoomed in. overlays/ holds Ollie's painted mountain/hill/forest pieces
+(TerrainOverlay). All made by tools/art/build_world_art.py from art_src/map/world.

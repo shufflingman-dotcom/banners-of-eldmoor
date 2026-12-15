@@ -1,0 +1,4 @@
+ELDMOOR MAP UI
+map_parchment_frame.png: 1586 x 992 RGBA, with a transparent centre. Place above the map in a screen-space overlay (not in a tile or camera layer). It should ignore mouse/touch so the map still pans. Keep the frame aspect ratio on wide screens; cropping or a separate layout may be preferable to stretching it on portrait phones.
+map_label_*.png: six 768 x 176 RGBA labels, one per faction plus neutral. Place tab centred above the castle marker. Draw the real name over its centre in ivory, e.g. #fff6dd, with a dark 1px stroke. Text is not embedded; all names in the preview are examples. Use about 154 x 35 px on desktop, growing for longer names. Define a minimum readable text size; hide low-priority name tabs when zoomed out instead of shrinking the lettering.
+All PNGs are separate overlays, not baked into the map or installed in the game.
