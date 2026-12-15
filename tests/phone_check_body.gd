@@ -154,6 +154,19 @@ func _run() -> void:
 			tr._skip()
 		for c in gs.modal_layer.get_children():
 			c.free()
+		# The end of the game: the full-screen results, and the final map behind them.
+		Game.winner = 0
+		gs._over_shown = false
+		gs._check_game_over()
+		await create_timer(0.3).timeout
+		await _check(main, slug, "game_over", dev)
+		for c in gs.modal_layer.get_children():
+			if c is EndScreen:
+				c.view_map()
+		await _check(main, slug, "game_over_map", dev)
+		for c in gs.modal_layer.get_children():
+			c.free()
+		Game.winner = -1
 		main.queue_free()
 		await _frames()
 	report.append("")

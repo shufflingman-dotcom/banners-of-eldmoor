@@ -88,6 +88,7 @@ func new_game(config: Array, diff: int, opts := {}) -> void:
 		p["iron"] = randi_range(0, 8) * sc
 		p["army"] = {"militia": _militia_for(p)}
 	_place_capitals()
+	note_lands()
 	if not opts.get("no_start_heroes", false):
 		for l in lords:
 			var avail := Heroes.available_for(l["id"])
@@ -175,6 +176,41 @@ func province_count(lord_id: int) -> int:
 	return n
 
 
+## A lord's record for the end-of-game screen (kept in the save with the lord).
+## Keys: battles_won, battles_lost, lands_taken, lands_lost, slain, fallen, hired,
+## castles, gold_earned, peak_lands, history (lands held at the start of each year).
+const STAT_KEYS := ["battles_won", "battles_lost", "lands_taken", "lands_lost", "slain", "fallen", "hired", "castles", "gold_earned", "peak_lands"]
+
+
+func stats(lord_id: int) -> Dictionary:
+	var l: Dictionary = lords[lord_id]
+	if not l.has("stats") or typeof(l["stats"]) != TYPE_DICTIONARY:
+		l["stats"] = {}
+	var st: Dictionary = l["stats"]
+	for k in STAT_KEYS:
+		st[k] = int(st.get(k, 0))
+	if not st.has("history"):
+		st["history"] = []
+	st["history"] = st["history"].map(func(x): return int(x))
+	return st
+
+
+func _stat_add(lord_id: int, key: String, n: int) -> void:
+	if lord_id < 0 or lord_id >= lords.size() or n == 0:
+		return
+	var st := stats(lord_id)
+	st[key] += n
+
+
+## Notes how much land every lord holds (once a year, and when the game ends).
+func note_lands() -> void:
+	for l in lords:
+		var st := stats(l["id"])
+		var n := province_count(l["id"])
+		st["history"].append(n)
+		st["peak_lands"] = maxi(st["peak_lands"], n)
+
+
 func lord_men(lord_id: int) -> int:
 	var n := 0
 	for p in provinces:
@@ -228,6 +264,7 @@ func _start_turn_economy(lord_id: int) -> void:
 		income = int(income * Data.AI_GOLD_BONUS[difficulty])
 	income = int(income * float(lord.get("income", 1.0)))  # campaign handicaps
 	lord["gold"] += income
+	_stat_add(lord_id, "gold_earned", income)
 
 
 ## Soldiers and peasants eat. Each province feeds itself first, then the
@@ -302,6 +339,7 @@ func hire(p: Dictionary, uid: String, n: int) -> bool:
 	p["iron"] -= c["iron"]
 	p["pop"] -= n
 	p["army"][uid] = p["army"].get(uid, 0) + n
+	_stat_add(p["owner"], "hired", n)
 	state_changed.emit()
 	return true
 
@@ -321,6 +359,7 @@ func build(p: Dictionary) -> bool:
 	for r in ["wood", "stone", "iron"]:
 		p[r] -= c[r]
 	p["castle"] += 1
+	_stat_add(p["owner"], "castles", 1)
 	castle_built.emit(p)
 	state_changed.emit()
 	return true
@@ -369,6 +408,18 @@ func conclude_battle(b: Battle) -> void:
 	var att_name: String = owner_name(b.attacker_lord)
 	var dfn_name: String = owner_name(b.defender_lord)
 	var lost_lord := b.defender_lord
+	var att_lost := Battle.total(b.att_start) - Battle.total(b.att)
+	var def_lost := Battle.total(b.def_start) - Battle.total(b.def)
+	var att_won := b.winner == "attacker"
+	_stat_add(b.attacker_lord, "battles_won" if att_won else "battles_lost", 1)
+	_stat_add(b.defender_lord, "battles_lost" if att_won else "battles_won", 1)
+	_stat_add(b.attacker_lord, "slain", def_lost)
+	_stat_add(b.attacker_lord, "fallen", att_lost)
+	_stat_add(b.defender_lord, "slain", att_lost)
+	_stat_add(b.defender_lord, "fallen", def_lost)
+	if att_won:
+		_stat_add(b.attacker_lord, "lands_taken", 1)
+		_stat_add(b.defender_lord, "lands_lost", 1)
 	if b.winner == "attacker":
 		dst["owner"] = b.attacker_lord
 		dst["army"] = b.att.duplicate()
@@ -539,6 +590,7 @@ func _advance_index() -> void:
 			if season > 3:
 				season = 0
 				year += 1
+				note_lands()
 		if lords[current]["alive"]:
 			return
 
@@ -592,6 +644,7 @@ func load_game() -> bool:
 		for k in ["id", "gold", "capital"]:
 			l[k] = int(l[k])
 		lords.append(l)
+		stats(lords.size() - 1)
 	for i in provinces.size():
 		var s: Dictionary = d["provinces"][i]
 		var p: Dictionary = provinces[i]
