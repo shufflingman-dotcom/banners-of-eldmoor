@@ -14,6 +14,10 @@ const VICTORY_FILMS := {
 	"goblins": "res://assets/video/goblins_victory.ogv",
 	"barbarians": "res://assets/video/barbarians_victory.ogv",
 }
+## Ollie's other films (sources in art_src/video).
+const CASTLE_FILM := "res://assets/video/castle_captured.ogv"  # the player takes a castle
+const DEFEAT_FILM := "res://assets/video/defeat.ogv"  # the player loses an attack, or the game
+const CAMPAIGN_INTRO := "res://assets/video/campaign_intro.ogv"  # before "The Broken Crown" chapter I
 
 var path := ""
 var _player: VideoStreamPlayer
@@ -42,6 +46,31 @@ static func victory_film(b: Battle) -> String:
 		return ""
 	var path: String = VICTORY_FILMS.get(Game.lords[b.attacker_lord]["faction"], "")
 	return path if path != "" and available(path) else ""
+
+
+## The film to play when this battle ends: a human who takes a castle sees the
+## castle film, a human whose attack fails (not a retreat) sees the defeat film,
+## otherwise the winning attacker's victory film (see victory_film). "" for none.
+static func battle_film(b: Battle) -> String:
+	if not b.finished or b.attacker_lord < 0:
+		return ""
+	var human := not Game.is_ai(b.attacker_lord)
+	if human and b.winner == "attacker" and b.castle_level > 0 and available(CASTLE_FILM):
+		return CASTLE_FILM
+	if human and b.winner == "defender" and not b.retreated and available(DEFEAT_FILM):
+		return DEFEAT_FILM
+	return victory_film(b)
+
+
+## Plays `video_path` over `parent`, then calls `then` (at once if the film isn't shipped).
+static func play(parent: Node, video_path: String, then: Callable) -> Cutscene:
+	if not available(video_path):
+		then.call()
+		return null
+	var c := Cutscene.new(video_path)
+	c.finished.connect(then)
+	parent.add_child(c)
+	return c
 
 
 ## Dark Elves attacked an army and won the field.
