@@ -46,6 +46,7 @@ func _ready() -> void:
 	add_child(_target_layer)
 	_build_mode_bar()
 	_build_victory_bar()
+	_build_peek_bar()
 	_build_zoom_buttons()
 	var hero_marks := HeroOverlay.new()
 	hero_marks.view = map_view
@@ -64,6 +65,7 @@ func _ready() -> void:
 
 func _process(_d: float) -> void:
 	_update_cover()
+	_place_dialogs()
 	if _dirty:
 		_dirty = false
 		_refresh()
@@ -127,7 +129,7 @@ func _update_cover() -> void:
 	if hide_hud:
 		_hidden_hud.clear()
 		for c in get_children():
-			if c == guide or c == modal_layer or c == tutorial or not (c is CanvasItem):
+			if c == guide or c == modal_layer or c == tutorial or c == _peek_bar or not (c is CanvasItem):
 				continue
 			_hidden_hud[c] = c.visible
 			c.visible = false
@@ -142,6 +144,41 @@ func _update_cover() -> void:
 func _exit_tree() -> void:
 	if _covered:
 		RenderingServer.set_default_clear_color(_clear_color)
+
+
+# ------------------------------------------------------------ dialogs vs HUD
+
+## Keeps open dialogs clear of the HUD. A centred dialog used to sit over the
+## sidebar's right edge and cut its numbers in half, and the tutorial box showed
+## through the dimmed backdrop. Now each dialog centres in the space right of the
+## sidebar when it fits there; when it can't (phones), the sidebar fades out
+## instead of being half covered. The tutorial hides while any dialog is up.
+func _place_dialogs() -> void:
+	if modal_layer == null:
+		return
+	var open := false
+	var fade_sidebar := false
+	var side := sidebar.get_global_rect().end.x - modal_layer.get_global_rect().position.x if sidebar.visible else 0.0
+	for back in modal_layer.get_children():
+		if not (back is Control) or not back.visible:
+			continue
+		open = true
+		var center := back.get_child(0) as CenterContainer if back.get_child_count() > 0 else null
+		if center == null or center.get_child_count() == 0:
+			continue  # battle, film, replay...: full-screen pages hide the HUD themselves
+		var want: float = (center.get_child(0) as Control).get_combined_minimum_size().x + 16.0
+		var inset := side if side > 0.0 and want <= back.size.x - side else 0.0
+		if not is_equal_approx(center.offset_left, inset):
+			center.offset_left = inset
+		if inset == 0.0 and side > 0.0:
+			fade_sidebar = true
+	var a := 0.0 if fade_sidebar else 1.0
+	if sidebar.modulate.a != a:
+		sidebar.modulate.a = a
+	if is_instance_valid(tutorial):
+		var show := not open and not guide.visible
+		if tutorial.visible != show:
+			tutorial.visible = show
 
 
 # ------------------------------------------------------------ layout
@@ -252,6 +289,66 @@ func _place_victory_bar() -> void:
 	victory_bar.position = Vector2(round(left + (right - left - w) * 0.5), 10).max(Vector2(4, 4))
 
 
+# ------------------------------------------------------------ show me on the map
+
+## While a message's "Show me" has the map up: what to put back afterwards.
+var _peek := {}
+var _peek_bar: PanelContainer
+var _peek_lbl: Label
+
+
+func _build_peek_bar() -> void:
+	_peek_bar = PanelContainer.new()
+	_peek_bar.anchor_left = 0.5
+	_peek_bar.anchor_right = 0.5
+	_peek_bar.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_peek_bar.offset_top = 10
+	add_child(_peek_bar)
+	var h := HBoxContainer.new()
+	_peek_bar.add_child(h)
+	var b := UIKit.button("‹ Back to the message", end_show_on_map, 0, 48)
+	b.name = "BackButton"
+	h.add_child(b)
+	_peek_lbl = UIKit.label("", 20, UIKit.ACCENT)
+	h.add_child(_peek_lbl)
+	_peek_bar.visible = false
+
+
+## A message's "Show me": sets the open dialogs (and the turn guide) aside, shows
+## the land on the map with its card, and a bar to go back to them. Before, it only
+## moved the camera under the dialog, so on a phone or over the guide nothing happened.
+func show_on_map(prov: int) -> void:
+	if _peek.is_empty():
+		var hidden := []
+		for c in modal_layer.get_children():
+			if c is CanvasItem and c.visible:
+				c.visible = false
+				hidden.append(c)
+		_peek = {"dialogs": hidden, "guide": guide.visible, "selected": selected, "input": map_view.input_enabled}
+		guide.visible = false
+	_cancel_move()
+	selected = prov
+	_peek_lbl.text = Game.provinces[prov]["name"]
+	_peek_bar.visible = true
+	map_view.input_enabled = true
+	map_view.focus_on(prov)
+	_dirty = true
+
+
+func end_show_on_map() -> void:
+	if _peek.is_empty():
+		return
+	for c in _peek["dialogs"]:
+		if is_instance_valid(c):
+			c.visible = true
+	guide.visible = _peek["guide"]
+	selected = _peek["selected"]
+	map_view.input_enabled = _peek["input"]
+	_peek.clear()
+	_peek_bar.visible = false
+	_dirty = true
+
+
 # ------------------------------------------------------------ refresh
 
 func _me() -> Dictionary:
@@ -266,15 +363,13 @@ func _refresh() -> void:
 	map_view.refresh()
 	_build_target_buttons()
 	_fill_card()
-	guide_btn.visible = not guide.visible and not _replaying
-	victory_bar.visible = Game.open_rules() and not guide.visible and not _replaying and not move_mode
+	guide_btn.visible = not guide.visible and not _replaying and _peek.is_empty()
+	victory_bar.visible = Game.open_rules() and not guide.visible and not _replaying and not move_mode and _peek.is_empty()
 	if victory_bar.visible:
 		victory_bar.refresh(Game.current)
-	sidebar.visible = not guide.visible  # covered anyway; keeps it out of touch hit-tests
+	sidebar.visible = not guide.visible and _peek.is_empty()  # covered anyway; keeps it out of touch hit-tests
 	if guide.visible:
 		guide.refresh()
-	if is_instance_valid(tutorial):
-		tutorial.visible = not guide.visible
 	if _hud_off:
 		for c in _hidden_hud:
 			if is_instance_valid(c):
@@ -317,6 +412,12 @@ func _fill_card() -> void:
 		hl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		hl.custom_minimum_size = Vector2(340, 0)
 		card_box.add_child(hl)
+		var sk := Heroes.skills_text(Game.heroes[hero])
+		if sk != "":
+			var sl := UIKit.label("Skills: " + sk, 14, UIKit.WOOD)
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sl.custom_minimum_size = Vector2(340, 0)
+			card_box.add_child(sl)
 	var army: Dictionary = p["army"]
 	if Battle.total(army) == 0:
 		card_box.add_child(UIKit.label("No soldiers here." if p["owner"] >= 0 else "Unguarded.", 16, UIKit.WOOD))
@@ -334,8 +435,11 @@ func _fill_card() -> void:
 			flow.add_child(cell)
 		card_box.add_child(flow)
 		if mine and p["moved"]:
-			card_box.add_child(UIKit.label("These troops have marched this season.", 14, UIKit.WOOD))
-	if mine:
+			var ml := UIKit.label(_moved_text(p), 14, UIKit.WOOD)
+			ml.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			ml.custom_minimum_size = Vector2(340, 0)
+			card_box.add_child(ml)
+	if mine and _peek.is_empty():
 		var row := HBoxContainer.new()
 		card_box.add_child(row)
 		row.add_child(UIKit.button("Sell", _show_sell, 80))
@@ -344,6 +448,14 @@ func _fill_card() -> void:
 		var mv := UIKit.button("March", _start_move, 90)
 		mv.disabled = p["moved"] or Battle.total(army) == 0
 		row.add_child(mv)
+
+
+func _moved_text(p: Dictionary) -> String:
+	if p.get("snowbound", false):
+		return "❄ These troops marched through the winter snow. They are snowbound and cannot march next season."
+	if p.get("snow_rest", false):
+		return "❄ Snowbound: these troops are still digging out of the winter snow. They can march again next season."
+	return "These troops have marched this season."
 
 
 # ------------------------------------------------------------ map interaction
@@ -638,6 +750,11 @@ func _show_move_dialog(target: int) -> void:
 		v.add_child(UIKit.label("Held by %s with about %d defenders%s." % [Game.owner_name(dst["owner"]), dm if dm > 0 else int(dst["pop"] / 8.0), "" if dst["castle"] == 0 else " behind a " + Data.CASTLES[dst["castle"]]["name"]], 16, UIKit.WOOD))
 		if Game.shaken(dst["owner"]) > 0:
 			v.add_child(_note(_shaken_text(dst["owner"]), 15, UIKit.ACCENT, 600))
+	if Game.is_winter():
+		var wl := UIKit.label("❄ Winter: troops who march now are snowbound and cannot march again next season (unless a Pathfinder hero leads them).", 15, UIKit.ACCENT)
+		wl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		wl.custom_minimum_size = Vector2(520, 0)
+		v.add_child(wl)
 	var counters := {}
 	var hero_go := [0]
 	# The big button comes first, so nobody has to scroll to find it: every soldier
@@ -701,7 +818,8 @@ func _run_battle(b: Battle) -> void:
 		_check_game_over()
 		if Game.winner == -1:
 			_show_announcements()
-		_resume_guide_march())
+		_resume_guide_march()
+		_show_hero_picks())
 
 
 func _show_heroes() -> void:
@@ -721,18 +839,32 @@ func _show_heroes() -> void:
 		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(col)
 		col.add_child(UIKit.label("%s, %s" % [d["name"], d["title"]], 19))
-		var lv: Array = Heroes.data()["levels"]
-		var next_txt := "max level" if h["level"] >= lv.size() else "%d/%d renown" % [h["xp"], int(lv[h["level"]])]
-		var info := UIKit.label("Level %d (%s) · %s: %s · at %s" % [h["level"], next_txt, Heroes.trait_info(h["key"])["name"], Heroes.trait_info(h["key"])["desc"], Game.provinces[h["prov"]]["name"]], 13, UIKit.WOOD)
+		var to_next := Heroes.xp_to_next(h)
+		var next_txt := "top level" if to_next < 0 else "%d renown to level %d" % [to_next, h["level"] + 1]
+		col.add_child(UIKit.label("Level %d · %s" % [h["level"], next_txt], 16, UIKit.ACCENT))
+		var info := UIKit.label("%s: %s · at %s" % [Heroes.trait_info(h["key"])["name"], Heroes.trait_info(h["key"])["desc"], Game.provinces[h["prov"]]["name"]], 13, UIKit.WOOD)
 		info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.custom_minimum_size = Vector2(520, 0)
 		col.add_child(info)
+		for sid in h.get("skills", []):
+			var si := Heroes.skill_info(sid)
+			var sl := UIKit.label("✦ %s: %s" % [si["name"], si["desc"]], 13, UIKit.INK)
+			sl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			sl.custom_minimum_size = Vector2(520, 0)
+			col.add_child(sl)
+		if not h.get("picks", []).is_empty():
+			row.add_child(UIKit.button("Learn skill", func():
+				_close(m[0])
+				_show_hero_picks(), 130, 48))
 		row.add_child(UIKit.button("Find", func():
 			_close(m[0])
 			selected = h["prov"]
 			map_view.focus_on(h["prov"])
 			_dirty = true, 90, 48))
-	v.add_child(UIKit.label("Every hero gives their army +5% per level, and grows by winning battles.", 14, UIKit.WOOD))
+	var how := UIKit.label("Every hero gives their army +5% per level. Battles earn renown (most for beating a rival lord's army), and each new level teaches a skill. A fallen hero is gone for good, so keep your veterans alive.", 14, UIKit.WOOD)
+	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	how.custom_minimum_size = Vector2(560, 0)
+	v.add_child(how)
 	var avail := Heroes.available_for(lord["id"])
 	if mine.size() < int(Heroes.data()["max_per_lord"]) and not avail.is_empty():
 		v.add_child(UIKit.label("Summon a hero to your capital for %d gold:" % Heroes.hire_cost(lord["id"]), 18, UIKit.ACCENT))
@@ -754,6 +886,34 @@ func _show_heroes() -> void:
 		if Heroes.at(lord["capital"]) != -1:
 			v.add_child(UIKit.label("A hero is already at your capital. March them out to make room.", 14, UIKit.WOOD))
 	v.add_child(UIKit.button("Close", func(): _close(m[0])))
+
+
+## Asks the player to pick a skill for each hero who levelled up, one dialog each.
+func _show_hero_picks() -> void:
+	if Game.winner != -1 or Game.is_ai(Game.current):
+		return
+	var waiting := Heroes.pending_picks(Game.current)
+	if waiting.is_empty():
+		return
+	var idx: int = waiting[0]
+	var h: Dictionary = Game.heroes[idx]
+	var d := Heroes.def(h["key"])
+	var m := _modal("%s reached level %d!" % [d["name"], h["level"]], 620, Callable(), false)
+	var v: VBoxContainer = m[1]
+	var sub := UIKit.label("Choose a skill to learn. It stays with them for as long as they live.", 16, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER)
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.custom_minimum_size = Vector2(520, 0)
+	v.add_child(sub)
+	for sid in h["picks"][0]:
+		var si := Heroes.skill_info(sid)
+		var b := UIKit.button("%s\n%s" % [si["name"], si["desc"]], func():
+			Heroes.choose_skill(idx, sid)
+			Sound.play("hire")
+			_close(m[0])
+			_show_hero_picks(), 0, 76)
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size.x = 520
+		v.add_child(b)
 
 
 ## Shows random events waiting for the current human lord, one modal each.
@@ -782,7 +942,7 @@ func _show_pending_events() -> void:
 		t.custom_minimum_size = Vector2(520, 0)
 		v.add_child(t)
 		if pe["prov"] >= 0:
-			v.add_child(UIKit.button("Show me", func(): map_view.focus_on(pe["prov"]), 0, 48))
+			v.add_child(UIKit.button("Show me", func(): show_on_map(pe["prov"]), 0, 48))
 		if e.has("choices"):
 			for i in e["choices"].size():
 				var c: Dictionary = e["choices"][i]
@@ -853,6 +1013,7 @@ func _show_menu() -> void:
 	v.add_child(UIKit.button("Quit to Title", func(): main.show_title()))
 	v.add_child(UIKit.button("Back to Game", func(): _close(m[0])))
 	v.add_child(status)
+	v.add_child(UIKit.label(BuildInfo.text(), 13, UIKit.WOOD, HORIZONTAL_ALIGNMENT_CENTER))
 
 
 # ------------------------------------------------------------ tutorial
@@ -874,6 +1035,11 @@ func _start_tutorial() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if not _peek.is_empty():
+		if event.is_action_pressed("open_menu"):
+			end_show_on_map()
+			get_viewport().set_input_as_handled()
 		return
 	var busy := modal_layer.get_children().any(func(c): return not (c is Confetti))
 	if event.is_action_pressed("open_menu"):
@@ -987,6 +1153,7 @@ func _begin_human_turn(first: bool) -> void:
 				nl.custom_minimum_size = Vector2(500, 0)
 				v.add_child(nl)
 		v.add_child(UIKit.button("To Arms!", func(): _close(m[0])))
+	_show_hero_picks()
 	_show_announcements()
 
 

@@ -197,7 +197,7 @@ func show_lord(l: Dictionary) -> void:
 	subtitle.text = RaceArt.SUBTITLE.get(f, Data.faction(f)["name"])
 	lord_line.text = "Lord %s" % l["name"]
 	stat_values["Gold"].text = UIKit.num(l["gold"])
-	stat_values["Season"].text = "%s, Yr %d" % [Data.SEASONS[Game.season], Game.year]
+	stat_values["Season"].text = ("❄ " if Game.is_winter() else "") + "%s, Yr %d" % [Data.SEASONS[Game.season], Game.year]
 	stat_values["Provinces"].text = "%02d" % Game.province_count(l["id"])
 	stat_values["Warband"].text = UIKit.num(Game.lord_men(l["id"]))
 	goal_lbl.text = Campaign.objective_text()

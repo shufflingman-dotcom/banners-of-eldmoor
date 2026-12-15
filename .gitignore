@@ -5,3 +5,4 @@ export_credentials.cfg
 __pycache__/
 addons/godotsteam/
 steam_appid.txt
+data/build_info.json

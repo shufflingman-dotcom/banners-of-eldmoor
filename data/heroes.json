@@ -8,6 +8,16 @@
     "raider": {"name": "Raider", "desc": "Attacks hit 15% harder and plunder gold from captured lands."},
     "steward": {"name": "Steward", "desc": "The province they stay in harvests more and grows faster."}
   },
+  "_skills_doc": "At levels 2, 3, 4 and 5 a hero learns one skill. Human players choose one of two offered; rival lords' heroes pick automatically.",
+  "skills": {
+    "veteran": {"name": "Veteran", "desc": "All troops they lead fight 10% harder."},
+    "ironhide": {"name": "Hard to Kill", "desc": "Half as likely to fall when a battle is lost."},
+    "siegebreaker": {"name": "Siegebreaker", "desc": "Castle walls protect defenders 20% less against them."},
+    "shieldwall": {"name": "Shield Wall", "desc": "Defenders they lead are 15% tougher."},
+    "healer": {"name": "Field Surgeon", "desc": "After a victory, a quarter of their fallen soldiers return to the ranks."},
+    "pathfinder": {"name": "Pathfinder", "desc": "Their army is never snowbound by winter marches."},
+    "forager": {"name": "Forager", "desc": "The land they stand in gathers extra food every season."}
+  },
   "levels": [0, 3, 8, 15, 25],
   "hire_base": 120,
   "hire_step": 60,

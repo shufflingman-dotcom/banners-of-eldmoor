@@ -115,6 +115,25 @@ func _visible_rect() -> Rect2:
 	return Rect2(view.camera.position - size * 0.5, size)
 
 
+## Drawing levels. Every village's fields go on the map's own level, then all the villages'
+## painted sprites one level up, then the castles and banners (MapOverlay) above. Split like
+## this, the engine draws all the fields on screen in one go and all the sprites (one shared
+## picture) in another, instead of switching pictures many times per village.
+const SPRITE_Z := 1
+
+
+## The fields of a village (crops and edges), drawn on `ci`.
+func paint_ground(ci: CanvasItem, v: Dictionary) -> void:
+	_ci = ci
+	var fields: Array = v["fields"]
+	var sheet := MapArt.field_sheet()
+	for f in fields:
+		_draw_field(f, 1.0, 0, sheet)
+	for f in fields:
+		_draw_field(f, 1.0, 1, sheet)
+	_ci = null
+
+
 ## Runs `_draw_village` with its output going to `ci`.
 func paint(ci: CanvasItem, p: Dictionary, v: Dictionary, close: bool) -> void:
 	_ci = ci
@@ -137,7 +156,8 @@ class Layer extends Node2D:
 
 class Village extends Node2D:
 	var owner_id := -2
-	var far: Layer    # fields, pastures, mill, houses
+	var ground: Layer # field crops and their edges, below every village's houses (see GROUND_Z)
+	var far: Layer    # stooks, pastures, mill, houses
 	var near: Layer   # houses again in depth order with trees, props, animals and villagers
 	var _a := -1.0
 	var _life := -1.0
@@ -145,9 +165,13 @@ class Village extends Node2D:
 
 	func _init(layer: DetailLayer, p: Dictionary, v: Dictionary) -> void:
 		owner_id = p["owner"]
+		ground = Layer.new(func(ci): layer.paint_ground(ci, v))
+		add_child(ground)
 		far = Layer.new(func(ci): layer.paint(ci, p, v, false))
+		far.z_index = DetailLayer.SPRITE_Z
 		add_child(far)
 		near = Layer.new(func(ci): layer.paint(ci, p, v, true))
+		near.z_index = DetailLayer.SPRITE_Z
 		near.visible = false
 		add_child(near)
 
@@ -319,8 +343,9 @@ func _roof_colour(owner: int, tone: float) -> Color:
 func _draw_village(p: Dictionary, v: Dictionary, close: bool) -> void:
 	var race: String = Game.lords[p["owner"]]["faction"] if p["owner"] >= 0 else ""
 	if not close:
+		# The crops and edges are on the ground layer (paint_ground); only the stooks here.
 		for f in v["fields"]:
-			_draw_field(f, 1.0)
+			_draw_field(f, 1.0, 2)
 		if v["mill"] != null:
 			_draw_mill(v["mill"], 1.0, v.get("mill_water", false))
 	for ps in v["pastures"]:
@@ -344,21 +369,41 @@ const FIELD_TEX := {"wheat": "ground_wheat", "green": "ground_crops", "furrow": 
 const FIELD_PX_PER_UNIT := 22.0
 
 
-func _draw_field(f: Dictionary, a: float) -> void:
+## pass 0: the crop, 1: its edge, 2: stooks on wheat (see _draw_village).
+## `sheet` is MapArt.field_sheet() (crops and edges are cut from it).
+func _draw_field(f: Dictionary, a: float, pass_no := 0, sheet := {}) -> void:
 	var gt := MapArt.ground(FIELD_TEX[f["kind"]])
-	if gt:
+	if gt and (pass_no == 2 or not sheet.is_empty()):
 		var fsz: Vector2 = f["size"]
-		_ci.draw_set_transform(f["pos"], f["rot"], Vector2.ONE)
-		var off := Vector2(fmod(f["pos"].x * 37.0, 512.0), fmod(f["pos"].y * 53.0, 512.0))
-		_ci.draw_texture_rect_region(gt, Rect2(-fsz / 2, fsz), Rect2(off, fsz * FIELD_PX_PER_UNIT), Color(1, 1, 1, a))
-		_ci.draw_rect(Rect2(-fsz / 2, fsz), Color(0.30, 0.24, 0.14, 0.5 * a), false, 0.3)
-		_ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		if f["kind"] == "wheat":
+		if pass_no < 2:
+			var tex: Texture2D = sheet["tex"]
+			_ci.draw_set_transform(f["pos"], f["rot"], Vector2.ONE)
+			if pass_no == 0:
+				# A patch of the crop picture, at a steady place per field (kept inside the tile).
+				var src: Rect2 = sheet[FIELD_TEX[f["kind"]]]
+				var px := fsz * FIELD_PX_PER_UNIT
+				var room := (src.size - px - Vector2(16, 16)).max(Vector2.ONE)
+				var off := Vector2(fmod(f["pos"].x * 37.0, room.x), fmod(f["pos"].y * 53.0, room.y)) + Vector2(8, 8)
+				_ci.draw_texture_rect_region(tex, Rect2(-fsz / 2, fsz), Rect2(src.position + off, px), Color(1, 1, 1, a))
+			else:
+				# The edge: four thin strips of the sheet's white patch, tinted.
+				var w: Rect2 = sheet["white"]
+				var c := Color(0.30, 0.24, 0.14, 0.5 * a)
+				var h := fsz / 2
+				var t := 0.3
+				_ci.draw_texture_rect_region(tex, Rect2(-h.x - t / 2, -h.y - t / 2, fsz.x + t, t), w, c)
+				_ci.draw_texture_rect_region(tex, Rect2(-h.x - t / 2, h.y - t / 2, fsz.x + t, t), w, c)
+				_ci.draw_texture_rect_region(tex, Rect2(-h.x - t / 2, -h.y + t / 2, t, fsz.y - t), w, c)
+				_ci.draw_texture_rect_region(tex, Rect2(h.x - t / 2, -h.y + t / 2, t, fsz.y - t), w, c)
+			_ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		elif f["kind"] == "wheat":
 			for i in 3:
 				var st := MapArt.pick("stook", i)
 				if st:
 					var q: Vector2 = f["pos"] + Vector2(-fsz.x * 0.3 + i * fsz.x * 0.3, fsz.y * 0.1).rotated(f["rot"])
 					MapArt.draw(_ci, st, q, 1.5, false, Color(1, 1, 1, a))
+		return
+	if pass_no != 0:
 		return
 	var col: Color = {"wheat": Color(0.85, 0.72, 0.36), "green": Color(0.48, 0.66, 0.28), "furrow": Color(0.50, 0.38, 0.24), "flax": Color(0.55, 0.62, 0.78)}[f["kind"]]
 	_ci.draw_set_transform(f["pos"], f["rot"], Vector2.ONE)

@@ -80,7 +80,7 @@ func load_map_data() -> void:
 			"center": Vector2(p["center"][0], p["center"][1]), "area": int(p["area"]),
 			"coastal": p["coastal"], "neighbors": p["neighbors"].map(func(x): return int(x)),
 			"owner": -1, "pop": 0, "food": 0, "wood": 0, "stone": 0, "iron": 0,
-			"army": {}, "castle": 0, "moved": false,
+			"army": {}, "castle": 0, "moved": false, "snowbound": false,
 		})
 
 
@@ -365,6 +365,16 @@ func season_name() -> String:
 	return "%s, Year %d" % [Data.SEASONS[season], year]
 
 
+func is_winter() -> bool:
+	return season == Data.WINTER
+
+
+## True if an army marching now (led by `hero`, or -1) gets snowbound: in winter
+## it can't march again next season. Pathfinder heroes know the passes.
+func snow_stops(hero := -1) -> bool:
+	return is_winter() and not Heroes.has_skill(hero, "pathfinder")
+
+
 func food_upkeep(army: Dictionary) -> float:
 	var f := 0.0
 	for k in army:
@@ -392,7 +402,10 @@ func _start_turn_economy(lord_id: int) -> void:
 	for p in provinces:
 		if p["owner"] != lord_id:
 			continue
-		p["moved"] = false
+		# Armies that marched through winter snow stay put for one more season.
+		p["moved"] = p.get("snowbound", false)
+		p["snow_rest"] = p["moved"]
+		p["snowbound"] = false
 		var t: Dictionary = Data.TERRAIN[p["terrain"]]
 		var scale: float = p["pop"] / 100.0
 		p["food"] += int(t["food"] * scale * season_food)
@@ -407,6 +420,11 @@ func _start_turn_economy(lord_id: int) -> void:
 	if lord["ai"]:
 		income = int(income * Data.AI_GOLD_BONUS[difficulty])
 	income = int(income * float(lord.get("income", 1.0)))  # campaign handicaps
+	if season == Data.AUTUMN and income > 0:
+		var harvest := int(income * Data.HARVEST_GOLD)
+		income += harvest
+		if not lord["ai"]:
+			chronicle.append("Autumn harvest fair: the markets bring in %s extra gold." % UIKit.num(harvest))
 	lord["gold"] += income
 	_stat_add(lord_id, "gold_earned", income)
 
@@ -523,6 +541,8 @@ func move_army(src: Dictionary, dst: Dictionary, troops: Dictionary, hero_mode :
 		for k in troops:
 			dst["army"][k] = dst["army"].get(k, 0) + troops[k]
 		dst["moved"] = true
+		if snow_stops(hero):
+			dst["snowbound"] = true
 		if hero >= 0:
 			heroes[hero]["prov"] = dst["id"]
 		if not rec.is_empty():
@@ -570,6 +590,7 @@ func conclude_battle(b: Battle) -> void:
 		dst["army"] = b.att.duplicate()
 		_clean_army(dst)
 		dst["moved"] = true
+		dst["snowbound"] = snow_stops(b.att_hero)
 		dst["castle"] = maxi(0, dst["castle"] - 1)
 		dst["pop"] = int(dst["pop"] * 0.8)
 		var line := "%s seized %s from %s." % [att_name, dst["name"], dfn_name]
@@ -809,7 +830,7 @@ func human_count() -> int:
 func save_game() -> bool:
 	var dyn := []
 	for p in provinces:
-		dyn.append({"owner": p["owner"], "pop": p["pop"], "food": p["food"], "wood": p["wood"], "stone": p["stone"], "iron": p["iron"], "army": p["army"], "castle": p["castle"], "moved": p["moved"]})
+		dyn.append({"owner": p["owner"], "pop": p["pop"], "food": p["food"], "wood": p["wood"], "stone": p["stone"], "iron": p["iron"], "army": p["army"], "castle": p["castle"], "moved": p["moved"], "snowbound": p.get("snowbound", false)})
 	var ls := []
 	for l in lords:
 		var c: Dictionary = l.duplicate()
@@ -852,6 +873,7 @@ func load_game() -> bool:
 		for k in ["owner", "pop", "food", "wood", "stone", "iron", "castle"]:
 			p[k] = int(s[k])
 		p["moved"] = s["moved"]
+		p["snowbound"] = bool(s.get("snowbound", false))  # older saves have no snow
 		var army := {}
 		for k in s["army"]:
 			army[k] = int(s["army"][k])
@@ -864,7 +886,17 @@ func load_game() -> bool:
 	for h in d.get("heroes", []):
 		for k in ["lord", "prov", "level", "xp"]:
 			h[k] = int(h[k])
+		h["skills"] = Array(h.get("skills", []))
+		h["picks"] = Array(h.get("picks", []))
 		heroes.append(h)
+	# Heroes from saves made before skills existed learn the ones their level earned.
+	for i in heroes.size():
+		var h: Dictionary = heroes[i]
+		while h["skills"].size() + h["picks"].size() < h["level"] - 1:
+			var offer := Heroes.skill_offer(i)
+			if offer.is_empty():
+				break
+			h["skills"].append(offer[0])
 	pending_events.clear()
 	for e in d.get("pending_events", []):
 		e["lord"] = int(e["lord"])

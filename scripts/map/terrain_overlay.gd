@@ -36,8 +36,12 @@ func _ready() -> void:
 	for k in KINDS.values():
 		var list: Array[Texture2D] = []
 		for i in range(1, 13):
+			# From the shared terrain picture when packed (all pieces then draw in one go).
+			var tex := MapArt.packed("terrain", "%s_%d" % [k[0], i])
 			var path := DIR + "%s_%d.png" % [k[0], i]
-			if ResourceLoader.exists(path):
+			if tex:
+				list.append(tex)
+			elif ResourceLoader.exists(path):
 				list.append(load(path))
 		_art[k[0]] = list
 

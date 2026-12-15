@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the build number is the commit count
       - name: Download Godot and export templates
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
@@ -33,12 +35,14 @@ jobs:
           mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 godot
       - name: Import and smoke test
         run: |
+          python3 tools/art/pot_guard.py
           ./godot --headless --import || true
           ./godot --headless -s res://tests/sim.gd
           ./godot --headless -s res://tests/content.gd
       - name: Export web build
         run: |
           mkdir -p build/web
+          tools/write_build_info.sh
           ./godot --headless --export-release "Web" build/web/index.html
           ls -la build/web
       - uses: actions/upload-pages-artifact@v3
