@@ -8,6 +8,8 @@ signal province_tapped(id: int)
 const MIN_ZOOM := 0.3
 const MAX_ZOOM := 12.0
 const TAP_SLOP := 14.0
+## Colour laid over villages, woods and hills standing in unexplored lands.
+const FOG_TINT := Color(0.84, 0.86, 0.9, 0.62)
 
 var sprite: Sprite2D
 var camera: Camera2D
@@ -48,8 +50,11 @@ var _mat: ShaderMaterial
 
 
 var _painted_hd := false
+var _fog_setting := true
 ## Full-size pieces of the painting for close zoom (null without them).
 var hires: HiResLayer
+## Painted roads and bridges between the towns (null if not baked).
+var roads: RoadLayer
 ## Ollie's painted mountains, hills and woods standing on the map.
 var terrain_art: TerrainOverlay
 
@@ -93,6 +98,10 @@ func _ready() -> void:
 		hires.view = self
 		hires.setup(mat)
 		add_child(hires)
+	if RoadLayer.available():
+		roads = RoadLayer.new()
+		roads.view = self
+		add_child(roads)
 	terrain_art = TerrainOverlay.new()
 	terrain_art.view = self
 	add_child(terrain_art)
@@ -205,6 +214,9 @@ func _process(delta: float) -> void:
 		_mat.set_shader_parameter("time_s", _time)
 		_mat.set_shader_parameter("zoom", camera.zoom.x)
 	detail.visible = Settings.map_details
+	if Settings.map_fog != _fog_setting:
+		_fog_setting = Settings.map_fog
+		refresh()
 
 
 ## Eases the camera: zoom towards its goal, glide to a focus point, slide after a flick.
@@ -260,14 +272,42 @@ func refresh() -> void:
 			var c: Color = Game.lords[o]["color"]
 			pal_image.set_pixel(p["id"] + 1, 0, Color(c.r, c.g, c.b, 1))
 	pal_tex.update(pal_image)
+	_update_fog()
 	marks_image.fill(Color(0, 0, 0, 0))
+	for pid in fogged:
+		marks_image.set_pixel(pid + 1, 0, Color(0, 0, 1, 1))
 	for t in targets:
-		marks_image.set_pixel(t + 1, 0, Color(1, 0, 0, 1))
+		var m := marks_image.get_pixel(t + 1, 0)
+		marks_image.set_pixel(t + 1, 0, Color(1, m.g, m.b, 1))
 	if selected >= 0:
 		var m := marks_image.get_pixel(selected + 1, 0)
-		marks_image.set_pixel(selected + 1, 0, Color(m.r, 1, 0, 1))
+		marks_image.set_pixel(selected + 1, 0, Color(m.r, 1, m.b, 1))
 	marks_tex.update(marks_image)
 	overlay.refresh()
+
+
+## Provinces under the fog for the lord watching (province id -> true).
+var fogged := {}
+## Goes up each time the fog changes, so layers drawn on the map can follow it.
+var fog_version := 0
+
+
+func is_fogged(pid: int) -> bool:
+	return fogged.has(pid)
+
+
+## Lands the watching human lord has not explored yet lie under mist (drawing only).
+func _update_fog() -> void:
+	var now := {}
+	var who := Game.viewer() if Settings.map_fog and Game.in_game else -1
+	if who >= 0:
+		Game.update_explored()
+		for p in Game.provinces:
+			if not Game.is_explored(who, p["id"]):
+				now[p["id"]] = true
+	if now != fogged:
+		fogged = now
+		fog_version += 1
 
 
 var terrain_image: Image

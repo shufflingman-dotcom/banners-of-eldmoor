@@ -23,6 +23,7 @@ var view: MapView
 var _art := {}  # art name -> Array[Texture2D]
 var _next := 0
 var pieces := 0
+var _fog_seen := -1
 
 
 ## The pieces are painted brighter than the map; this brings them into its late-afternoon light.
@@ -41,9 +42,17 @@ func _ready() -> void:
 		_art[k[0]] = list
 
 
+## True once every province's pieces are placed.
+func done() -> bool:
+	return _next >= Game.provinces.size()
+
+
 func _process(_d: float) -> void:
+	if _fog_seen != view.fog_version:
+		_fog_seen = view.fog_version
+		for n in get_children():
+			n.modulate = MapView.FOG_TINT if view.is_fogged(n.pid) else Color.WHITE
 	if _next >= Game.provinces.size():
-		set_process(false)
 		return
 	var end := mini(_next + BUILD_PER_FRAME, Game.provinces.size())
 	while _next < end:
@@ -100,6 +109,8 @@ func _build(p: Dictionary) -> void:
 	placed.sort_custom(func(x, y): return x[0].y < y[0].y)
 	var node := Piece.new()
 	node.items = placed
+	node.pid = pid
+	node.modulate = MapView.FOG_TINT if view.is_fogged(pid) else Color.WHITE
 	add_child(node)
 	pieces += placed.size()
 
@@ -116,6 +127,7 @@ func _fits(pid: int, q: Vector2, w: float) -> bool:
 
 class Piece extends Node2D:
 	var items: Array
+	var pid := -1
 
 	func _draw() -> void:
 		for it in items:

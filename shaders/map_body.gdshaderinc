@@ -1,5 +1,6 @@
-// Province map: owner tint with a soft inner glow along realm borders, fine dark lines
-// between provinces, animated water, pulsing selection, painted close-up ground.
+// Province map: a watercolour wash in each lord's colour with pooled pigment along realm
+// borders, fine dark lines between provinces, gently moving sea and rivers, drifting cloud
+// shadows, mist over unexplored lands (marks.b), pulsing selection, painted close-up ground.
 //
 // Borders and coasts come from distance fields baked by tools/mapgen/bake_field.py, so this
 // costs a handful of texture reads per pixel (it used to be over a hundred when zoomed in)
@@ -93,20 +94,25 @@ void fragment() {
 		da = max(cd, 0.0);
 		db = FAR;
 	}
-	// Slow cloud shadows drifting over land and sea.
-	float cloud = texture(noise_map, P / 1500.0 + vec2(time_s * 0.004, time_s * 0.0016)).b;
-	float light = 1.0 - 0.13 * smoothstep(0.46, 0.68, cloud);
+	// Slow cloud shadows drifting over land and sea, cool in the shade, a touch of warm sun
+	// between them. (One texture read: this runs for every pixel of the map.)
+	float cloud = texture(noise_map, P / 1500.0 + vec2(time_s * 0.0042, time_s * 0.0017)).b;
+	float shade = smoothstep(0.46, 0.70, cloud);
+	vec3 light = mix(vec3(1.025, 1.015, 0.99), vec3(0.80, 0.83, 0.90), shade);
 
 	vec3 water = vec3(0.0);
 	if (land < 1.0) {
-		// Water: slow drifting glints, strongest in deep water, and surf along the shore.
+		// Water: the painting sways gently, slow drifting glints (strongest in deep water)
+		// and surf rolling in along the shore.
 		float deep = clamp(1.0 - base.b * 1.3, 0.0, 1.0);
 		float n1 = texture(noise_map, (P * 0.045 + vec2(time_s * 0.35, time_s * 0.12)) / 32.0).r;
 		float n2 = texture(noise_map, (P * 0.09 - vec2(time_s * 0.22, -time_s * 0.3)) / 32.0).g;
-		float glint = smoothstep(0.72, 0.95, n1 * 0.6 + n2 * 0.5);
-		water = base.rgb * (0.96 + 0.08 * n2) + vec3(0.55, 0.7, 0.8) * glint * 0.18 * (0.4 + deep);
+		vec2 sway = vec2(n1 - 0.5, n2 - 0.5) * 0.9 / (map_px * uv_rect.zw);
+		vec3 wbase = texture(TEXTURE, clamp(UV + sway, vec2(0.0), vec2(1.0))).rgb;
+		float glint = smoothstep(0.70, 0.95, n1 * 0.6 + n2 * 0.5);
+		water = wbase * (0.95 + 0.10 * n2) + vec3(0.55, 0.7, 0.8) * glint * 0.20 * (0.4 + deep);
 		float wd = -cd;
-		float swell = sin(wd * 1.7 - time_s * 1.3 + n2 * 5.0);
+		float swell = sin(wd * 1.7 - time_s * 1.1 + n2 * 5.0);
 		float surf = smoothstep(0.55, 1.0, swell) * (1.0 - smoothstep(0.8, 5.5, wd)) * 0.22;
 		surf += (1.0 - smoothstep(0.0, 0.9, wd)) * (0.22 + 0.10 * swell);
 		water += vec3(0.85, 0.93, 0.95) * surf * clamp(zoom * 0.8, 0.25, 1.0);
@@ -117,7 +123,6 @@ void fragment() {
 		vec4 pal = pal_of(id);
 		vec4 pal_a = pal_of(na);
 		vec4 pal_b = pal_of(nb);
-		bool owned = pal.a > 0.5;
 		float close = clamp((zoom - 2.0) / 3.0, 0.0, 1.0);
 #ifdef MAP_GROUND
 		float ground_a = has_ground ? clamp((zoom - 1.1) / 1.4, 0.0, 1.0) : 0.0;
@@ -154,23 +159,88 @@ void fragment() {
 			vec3 grain = texture(noise_map, P * 3.1 / 32.0).rgb;
 			col *= 1.0 + close * ((grain.r - 0.5) * 0.14 + (grain.g - 0.5) * 0.10);
 		}
-		if (owned) {
-			col = mix(col, col * 0.55 + pal.rgb * 0.6, tint);
-			// Soft glow inside a realm's outer border.
-			bool fa = na != id && na != 0 && distance(pal_a, pal) > 0.01;
-			bool fb = nb != id && nb != 0 && distance(pal_b, pal) > 0.01;
-			float rd = min(fa ? da : FAR, fb ? db : FAR);
-			float gs = clamp(2.0 / zoom, 0.25, 1.0);
-			float glow = 1.0 - smoothstep(0.0, 8.0 * gs, rd);
-			float band = 1.0 - smoothstep(3.0 * gs - mpp, 3.0 * gs + mpp, rd);
-			col = mix(col, pal.rgb, 0.45 * glow * glow);
-			col = mix(col, pal.rgb * 0.85, 0.55 * band);
+		// Rivers painted into the map shimmer gently (picked out by their blue-green colour).
+		float riv = smoothstep(0.07, 0.17, base.b - base.r) * smoothstep(-0.07, 0.0, base.b - base.g);
+		if (riv > 0.0) {
+			float r1 = texture(noise_map, (P * 0.11 + vec2(time_s * 0.28, -time_s * 0.21)) / 32.0).r;
+			float r2 = texture(noise_map, (P * 0.07 - vec2(time_s * 0.17, time_s * 0.26)) / 32.0).g;
+			float rg = smoothstep(0.62, 0.92, r1 * 0.55 + r2 * 0.55);
+			col = mix(col, col * (0.93 + 0.14 * r2) + vec3(0.5, 0.65, 0.72) * rg * 0.22, riv);
+		}
+		// Each lord's lands: a soft watercolour wash in their colour. The pigment is uneven
+		// (big blooms and fine grain), its edge wanders a little off the true border and pools
+		// darker where it dried, like paint on paper. The fine dark line below stays exact.
+		vec3 wn3 = texture(noise_map, P / 420.0).rgb;
+		vec2 wn = wn3.rg;      // wash edge wander (cells ~13 units)
+		float bloom = wn3.b;   // big uneven blooms (~100 units)
+		float gs = clamp(2.0 / zoom, 0.25, 1.0);
+		vec4 wpal = pal;
+		float wa = da;
+		if (na != id && na != 0 && distance(pal_a, pal) > 0.01) {
+			// Shift the border by up to 1.8 units either way; the wash follows that line.
+			float wob = (wn.r - 0.5) * 3.6 * gs;
+			float side = (id < na ? 1.0 : -1.0) * da + wob; // > 0: lower-numbered region's wash
+			bool mine = (id < na) == (side >= 0.0);
+			wpal = mine ? pal : pal_a;
+			wa = abs(side);
+		} else {
+			wa = FAR;
+		}
+		if (wpal.a > 0.5) {
+			bool fb = nb != id && nb != 0 && distance(pal_b, wpal) > 0.01;
+			float rd = min(wa, fb ? db : FAR);
+			// A colour a little brighter than the banner colour, so the wash tints rather than muddies.
+			vec3 pig = wpal.rgb / max(max(wpal.r, max(wpal.g, wpal.b)), 0.2);
+			// Stronger when zoomed out, so whole kingdoms read at a glance.
+			float far_k = 1.0 - clamp((zoom - 0.5) / 1.5, 0.0, 1.0);
+			float amt = 0.44 + 0.14 * far_k + 0.24 * (bloom - 0.5) + 0.10 * (wn.g - 0.5);
+			float near_edge = 1.0 - smoothstep(0.0, max(10.0 * gs, 16.0 * mpp), rd);
+			amt += 0.22 * near_edge * near_edge;
+			float lum = dot(col, vec3(0.3, 0.55, 0.15));
+			// Glaze: the paint underneath shows through, its hue pulled to the lord's colour.
+			vec3 glaze = mix(col * mix(vec3(1.0), pig, 0.75), pig * (lum * 0.85 + 0.13), 0.45);
+			// Lighter up close, so Ollie's painting keeps its own colours under the wash.
+			amt *= 1.0 - 0.45 * clamp((zoom - 1.5) / 3.0, 0.0, 1.0);
+			col = mix(col, glaze, clamp(amt, 0.0, 0.8));
+			// Pooled pigment along the realm's edge: a darker, slightly soft stroke.
+			float pool_w = max(2.6 * gs, 2.6 * mpp);
+			float pool = 1.0 - smoothstep(pool_w * 0.35, pool_w + mpp, rd);
+			col = mix(col, wpal.rgb * 0.62 * (0.9 + 0.2 * wn.g), 0.62 * pool);
 		}
 		// Fine dark line between provinces, a steady couple of pixels wide on screen.
 		float ld = min(na != 0 ? da : FAR, nb != 0 ? db : FAR);
 		float hw = clamp(1.1 * mpp, 0.1, 1.3);
 		float edge = 1.0 - smoothstep(hw - 0.7 * mpp, hw + 0.7 * mpp, ld);
 		col *= mix(1.0, mix(0.7, 0.82, close), edge);
+		// Lands this lord has not explored lie under a soft drifting mist. Between an explored
+		// and an unexplored land the mist thins out over a few units instead of a hard edge.
+		vec4 mk0 = texelFetch(marks, ivec2(id, 0), 0);
+		vec4 mkn0 = texelFetch(marks, ivec2(na, 0), 0);
+		float fog = mk0.b;
+		float fog_b = nb != 0 ? texelFetch(marks, ivec2(nb, 0), 0).b : fog;
+		if ((na != 0 && mkn0.b != fog && da < 14.0) || (fog_b != fog && db < 14.0)) {
+			// Near land with other mist: average the mist over a small wandering ring of points,
+			// so its edge is a soft, uneven fade rather than the province's straight border.
+			vec2 o = (wn - 0.5) * 8.0;
+			float sum = fog;
+			for (int k = 0; k < 6; k++) {
+				float ang = float(k) * 1.0472 + wn.r * 2.0;
+				vec2 q = (P + o + vec2(cos(ang), sin(ang)) * 9.0) / map_px;
+				int qi = int(round(textureLod(id_map, q, 0.0).r * 255.0));
+				sum += qi == 0 ? fog : texelFetch(marks, ivec2(qi, 0), 0).b;
+			}
+			fog = smoothstep(0.0, 1.0, sum / 7.0);
+		}
+		if (fog > 0.0) {
+			vec2 fuv = P / 260.0;
+			// One drifting layer, broken up by the still wander noise read above.
+			float m1 = texture(noise_map, fuv + vec2(time_s * 0.0030, time_s * 0.0011)).b;
+			float mist = m1 * 0.8 + (wn.r - 0.5) * 0.35 + 0.1;
+			float g = dot(col, vec3(0.3, 0.55, 0.15));
+			vec3 faded = mix(col, vec3(g), 0.42) * 0.9 + vec3(0.075, 0.075, 0.075);
+			faded = mix(faded, vec3(0.83, 0.83, 0.81), 0.10 + 0.30 * smoothstep(0.38, 0.8, mist));
+			col = mix(col, faded, fog);
+		}
 		// Move targets and the selected province: a soft fill and a bright pulsing outline.
 		vec4 mk = texelFetch(marks, ivec2(id, 0), 0);
 		vec4 mkn = texelFetch(marks, ivec2(na, 0), 0);

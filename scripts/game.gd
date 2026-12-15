@@ -203,6 +203,60 @@ func _stat_add(lord_id: int, key: String, n: int) -> void:
 
 
 ## Notes how much land every lord holds (once a year, and when the game ends).
+## Fog over the map: lands a human lord has explored (owned, bordered, or once so).
+## Only for drawing; the AI and the rules never look at it. Kept in the lord's save entry.
+var _viewer := -1
+
+
+## The human lord whose eyes the map shows: the one whose turn it is, or the last one
+## (during rival turns). -1 when nobody human plays (no fog then).
+func viewer() -> int:
+	if current >= 0 and current < lords.size() and not lords[current]["ai"]:
+		_viewer = current
+	if _viewer < 0 or _viewer >= lords.size() or lords[_viewer]["ai"]:
+		_viewer = -1
+		for l in lords:
+			if not l["ai"]:
+				_viewer = l["id"]
+				break
+	return _viewer
+
+
+## Adds every human lord's own lands and their neighbours to what it has explored.
+## Returns true if anything new came out of the fog.
+func update_explored() -> bool:
+	var grew := false
+	for l in lords:
+		if l["ai"]:
+			continue
+		var seen: Dictionary = l.get("_seen", {})
+		if seen.is_empty():
+			for x in l.get("explored", []):
+				seen[int(x)] = true
+		var more := false
+		for p in provinces:
+			if p["owner"] != l["id"]:
+				continue
+			for q in [p["id"]] + p["neighbors"]:
+				if not seen.has(q):
+					seen[q] = true
+					more = true
+		l["_seen"] = seen
+		if more or not l.has("explored"):
+			l["explored"] = seen.keys()
+		grew = grew or more
+	return grew
+
+
+func is_explored(lord_id: int, pid: int) -> bool:
+	if lord_id < 0 or lord_id >= lords.size():
+		return true
+	var l: Dictionary = lords[lord_id]
+	if not l.has("_seen"):
+		update_explored()
+	return l.get("_seen", {}).has(pid)
+
+
 func note_lands() -> void:
 	for l in lords:
 		var st := stats(l["id"])
@@ -614,6 +668,7 @@ func save_game() -> bool:
 	var ls := []
 	for l in lords:
 		var c: Dictionary = l.duplicate()
+		c.erase("_seen")
 		c["color"] = l["color"].to_html()
 		ls.append(c)
 	var data := {"version": 2, "lords": ls, "provinces": dyn, "current": current, "season": season, "year": year, "difficulty": difficulty,
