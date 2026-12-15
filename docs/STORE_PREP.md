@@ -64,6 +64,8 @@ What is already done in the game, and what only you (Ollie) can do.
        advised, capsule images (header 920 x 430, small 462 x 174, main
        1232 x 706, vertical 748 x 896, page background 1438 x 810, library
        assets 600 x 900 and 3840 x 1240, logo). Content survey and pricing.
+       Store capsules and three key art paintings are in `art_src/store/`
+       (see its README.txt for what is done and what Steam still needs).
 8. [ ] Put the page up as "Coming Soon" at least 2 weeks before release (a Steam
        rule) and send the build and page for Valve's review (a few days each).
 9. [ ] macOS on Steam: Mac players will see "unidentified developer" unless the
